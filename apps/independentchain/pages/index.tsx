@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '@appdeploy/client';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink } from 'lucide-react';
+
+type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools';
+const tabs: { id: Tab; label: string; icon: any }[] = [
+  { id: 'network', label: 'Network Observatory', icon: Activity },
+  { id: 'dapps', label: 'dApp Intelligence', icon: Blocks },
+  { id: 'tokens', label: 'Token & Wallet Research', icon: Wallet },
+  { id: 'defi', label: 'Protocol & DeFi Analytics', icon: Layers3 },
+  { id: 'tools', label: 'On-chain Tools', icon: Wrench },
+];
+const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
+const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
+
+function Panel({ title, subtitle, children }: any) {
+  return <section className="panel"><div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div></div>{children}</section>;
+}
+function Metric({ label, value, note }: any) {
+  return <div className="metric"><span>{label}</span><strong>{value ?? '—'}</strong><small>{note}</small></div>;
+}
+function JsonRows({ rows }: { rows: any[] }) {
+  if (!rows?.length) return <p className="muted">No records returned by this query.</p>;
+  return <div className="rows">{rows.map((row, i) => <div className="data-row" key={i}><code>{row.signature || row.address || row.mint || row.pubkey || 'Record ' + (i + 1)}</code><span>{row.err ? 'Failed' : row.blockTime ? new Date(row.blockTime * 1000).toLocaleString() : row.amount ? row.amount : 'Observed'}</span></div>)}</div>;
+}
+
+export default function Home() {
+  const [tab, setTab] = useState<Tab>('network');
+  const [network, setNetwork] = useState<any>(null);
+  const [history, setHistory] = useState<any>(null);
+  const [dapps, setDapps] = useState<any>(null);
+  const [protocols, setProtocols] = useState<any>(null);
+  const [token, setToken] = useState<any>(null);
+  const [wallet, setWallet] = useState<any>(null);
+  const [addressResult, setAddressResult] = useState<any>(null);
+  const [txResult, setTxResult] = useState<any>(null);
+  const [mint, setMint] = useState('');
+  const [walletAddress, setWalletAddress] = useState('');
+  const [address, setAddress] = useState('');
+  const [signature, setSignature] = useState('');
+  const [busy, setBusy] = useState('');
+  const [errorText, setErrorText] = useState('');
+
+  const loadNetwork = useCallback(async () => {
+    setBusy('network'); setErrorText('');
+    try {
+      const [n, h] = await Promise.all([api.get('/api/solana/network'), api.get('/api/solana/history?hours=24')]);
+      setNetwork(n.data); setHistory(h.data);
+    } catch (e: any) { setErrorText(e?.message || 'Network query failed'); }
+    finally { setBusy(''); }
+  }, []);
+  const loadDapps = useCallback(async () => {
+    setBusy('dapps'); setErrorText('');
+    try { const r = await api.get('/api/research/dapps'); setDapps(r.data); }
+    catch (e: any) { setErrorText(e?.message || 'dApp query failed'); }
+    finally { setBusy(''); }
+  }, []);
+  const loadProtocols = useCallback(async () => {
+    setBusy('defi'); setErrorText('');
+    try { const r = await api.get('/api/research/protocols'); setProtocols(r.data); }
+    catch (e: any) { setErrorText(e?.message || 'Protocol query failed'); }
+    finally { setBusy(''); }
+  }, []);
+  const lookupToken = async () => { setBusy('token'); setErrorText(''); try { const r = await api.get('/api/research/token?mint=' + encodeURIComponent(mint)); setToken(r.data); } catch (e: any) { setErrorText(e?.message || 'Token query failed'); } finally { setBusy(''); } };
+  const lookupWallet = async () => { setBusy('wallet'); setErrorText(''); try { const r = await api.get('/api/research/wallet?address=' + encodeURIComponent(walletAddress)); setWallet(r.data); } catch (e: any) { setErrorText(e?.message || 'Wallet query failed'); } finally { setBusy(''); } };
+  const lookupAddress = async () => { setBusy('address'); setErrorText(''); try { const r = await api.get('/api/tools/address?address=' + encodeURIComponent(address)); setAddressResult(r.data); } catch (e: any) { setErrorText(e?.message || 'Address query failed'); } finally { setBusy(''); } };
+  const lookupTx = async () => { setBusy('transaction'); setErrorText(''); try { const r = await api.get('/api/tools/transaction?signature=' + encodeURIComponent(signature)); setTxResult(r.data); } catch (e: any) { setErrorText(e?.message || 'Transaction query failed'); } finally { setBusy(''); } };
+
+  useEffect(() => { void loadNetwork(); }, [loadNetwork]);
+  useEffect(() => { if (tab === 'dapps' && !dapps) void loadDapps(); if (tab === 'defi' && !protocols) void loadProtocols(); }, [tab, dapps, protocols, loadDapps, loadProtocols]);
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <a className="brand" href="#"><span className="brand-mark">IC</span><span>independent<span className="brand-accent">chain</span><small>ON-CHAIN INTELLIGENCE</small></span></a>
+      <div className="nav-label">RESEARCH WORKSPACE</div>
+      <nav>{tabs.map(t => { const Icon = t.icon; return <button key={t.id} className={tab === t.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(t.id); setErrorText(''); }}><Icon size={17}/>{t.label}</button>; })}</nav>
+      <div className="sidebar-note"><ShieldCheck size={17}/><b>Evidence, not influence.</b><p>Primary RPC observations. No paid rankings. Unknowns remain unknown.</p></div>
+      <div className="sidebar-foot">BETA 0.2 · SOLANA MAINNET</div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div><span>INDEPENDENTCHAIN / BETA</span><h1>{tabs.find(t => t.id === tab)?.label}</h1></div><button className="refresh" onClick={() => tab === 'network' ? void loadNetwork() : tab === 'dapps' ? void loadDapps() : tab === 'defi' ? void loadProtocols() : setErrorText('Run a lookup to refresh this view.')} disabled={!!busy}><RefreshCw size={15}/> Refresh</button></header>
+      <div className="content">
+        {errorText && <div className="error-banner">{errorText}</div>}
+        {busy && <div className="loading-line">Querying Solana mainnet RPC…</div>}
+
+        {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>
+          <div className="metric-grid">
+            <Metric label="CLUSTER HEALTH" value={network?.status === 'healthy' ? 'Operational' : network?.status || 'Loading'} note="getHealth response"/>
+            <Metric label="CONFIRMED SLOT" value={fmt(network?.currentSlot, 0)} note="getSlot · confirmed"/>
+            <Metric label="SAMPLED TPS" value={network?.sampleTps == null ? '—' : fmt(network.sampleTps, 1)} note={fmt(network?.sampledTransactions, 0) + ' transactions / ' + fmt(network?.samplePeriodSeconds, 0) + ' sec sample'}/>
+            <Metric label="EPOCH PROGRESS" value={network?.epochProgress == null ? '—' : fmt(network.epochProgress, 2) + '%'} note={'Epoch ' + fmt(network?.epoch, 0)}/>
+          </div>
+          <Panel title="Validator observations" subtitle="Current vote-account set returned by getVoteAccounts. Accounts are not equivalent to independent operators.">
+            <div className="metric-grid compact"><Metric label="CURRENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.currentVoteAccounts, 0)} note="Current set"/><Metric label="DELINQUENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.delinquentVoteAccounts, 0)} note="Delinquent set"/><Metric label="ACTIVATED STAKE" value={network?.validatorMetrics?.currentActivatedStakeSol == null ? '—' : fmt(network.validatorMetrics.currentActivatedStakeSol, 0) + ' SOL'} note="Current vote-account stake"/><Metric label="TOP 10 SHARE" value={network?.validatorMetrics?.top10StakeSharePct == null ? '—' : fmt(network.validatorMetrics.top10StakeSharePct, 1) + '%'} note="Share of current-set stake"/></div>
+          </Panel>
+          <Panel title="Stored slot observations" subtitle={fmt(history?.totalObservations, 0) + ' actual records · last 24 hours · no interpolation'}>
+            <div className="history-list">{(history?.points || []).slice(-12).reverse().map((p: any, i: number) => <div className="data-row" key={i}><span>{new Date(p.observedAt).toLocaleString()}</span><strong>Slot {fmt(p.currentSlot, 0)}</strong><span>Epoch {fmt(p.epoch, 0)}</span></div>)}</div>
+            {(!history?.points?.length) && <p className="muted">No stored observations in this window yet.</p>}
+          </Panel>
+        </>}
+
+        {tab === 'dapps' && <><div className="intro"><div><span className="eyebrow">02 / DAPP INTELLIGENCE</span><h2>Program-level activity, sampled.</h2><p>Curated program registry with on-chain executable checks and recent address-signature observations.</p></div><span className="beta-chip">BETA · LIMITED COVERAGE</span></div>
+          <div className="cards">{(dapps?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category} <span className={p.executable ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="OBSERVED SIGNATURES" value={fmt(p.observedSignatures, 0)} note="Latest 20 returned"/><Metric label="EXECUTABLE" value={p.executable === null ? 'Unknown' : p.executable ? 'Yes' : 'No'} note="Account metadata"/></div>{p.latestObserved && <small>Latest returned block time: {new Date(p.latestObserved * 1000).toLocaleString()}</small>}</article>)}</div>
+          <Panel title="Coverage & methodology" subtitle={dapps?.methodology || 'Data will appear after the first successful RPC query.'}><p className="muted">Registry is curated, not exhaustive. A program signature count is not the number of successful calls, users, or total transactions. Program IDs and executable status are checked against mainnet.</p></Panel>
+        </>}
+
+        {tab === 'tokens' && <><div className="intro"><div><span className="eyebrow">03 / TOKEN & WALLET RESEARCH</span><h2>Inspect assets and addresses.</h2><p>Live mint supply, largest token accounts, wallet balances and recent signatures.</p></div><span className="source-chip">SOLANA RPC</span></div>
+          <Panel title="Token mint lookup" subtitle="Enter a SPL token mint address.">
+            <div className="lookup"><input value={mint} onChange={e => setMint(e.target.value)} placeholder="Token mint address"/><button onClick={() => void lookupToken()} disabled={!mint || !!busy}>Inspect token</button></div>
+            {token && <><div className="metric-grid compact"><Metric label="TOTAL SUPPLY" value={token.supply?.uiAmountString ?? '—'} note={'Decimals: ' + fmt(token.supply?.decimals, 0)}/><Metric label="RAW SUPPLY" value={token.supply?.amount ?? '—'} note="Base units"/><Metric label="LARGEST ACCOUNTS" value={fmt(token.largestAccounts?.value?.length, 0)} note="RPC top-account sample"/></div><div className="rows">{(token.largestAccounts?.value || []).map((a: any) => <div className="data-row" key={a.address}><code>{short(a.address)}</code><strong>{a.uiAmountString}</strong></div>)}</div><p className="muted">{token.caveat}</p></>}
+          </Panel>
+          <Panel title="Wallet lookup" subtitle="Inspect native SOL balance, token accounts and recent signatures.">
+            <div className="lookup"><input value={walletAddress} onChange={e => setWalletAddress(e.target.value)} placeholder="Wallet address"/><button onClick={() => void lookupWallet()} disabled={!walletAddress || !!busy}>Inspect wallet</button></div>
+            {wallet && <><div className="metric-grid compact"><Metric label="NATIVE BALANCE" value={fmt(wallet.balanceSol, 6) + ' SOL'} note="getBalance · confirmed"/><Metric label="TOKEN ACCOUNTS" value={fmt(wallet.tokenAccounts?.length, 0)} note="Parsed SPL token accounts"/><Metric label="RECENT SIGNATURES" value={fmt(wallet.recentSignatures?.length, 0)} note="Latest 20"/></div><div className="rows">{(wallet.tokenAccounts || []).slice(0, 20).map((a: any, i: number) => <div className="data-row" key={i}><code>{short(a.mint)}</code><strong>{a.amount} <small>{a.state}</small></strong></div>)}</div><JsonRows rows={wallet.recentSignatures || []}/><p className="muted">{wallet.caveat}</p></>}
+          </Panel>
+        </>}
+
+        {tab === 'defi' && <><div className="intro"><div><span className="eyebrow">04 / PROTOCOL & DEFI ANALYTICS</span><h2>Observe selected protocol activity.</h2><p>Small, reproducible samples of recent program-address signatures and transaction metadata.</p></div><span className="beta-chip">SAMPLED · NOT TVL</span></div>
+          <div className="cards">{(protocols?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category}<span className={p.status === 'available' ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="SIGNATURES RETURNED" value={fmt(p.observedSignatures, 0)} note="Latest 12 requested"/><Metric label="TX INSPECTED" value={fmt(p.inspectedTransactions, 0)} note="Up to 6 per program"/><Metric label="SUCCESSFUL TX" value={fmt(p.successfulTransactions, 0)} note="Within fetched sample"/><Metric label="SAMPLED FEES" value={p.sampledFeesSol == null ? '—' : fmt(p.sampledFeesSol, 6) + ' SOL'} note="Fetched transaction fees"/><Metric label="FEE PAYERS" value={fmt(p.distinctSampledFeePayers, 0)} note="Distinct sampled fee-payer addresses"/></div></article>)}</div>
+          <Panel title="What these numbers do not mean" subtitle={protocols?.methodology || 'Awaiting RPC sample.'}><p className="muted">This beta does not claim protocol revenue, TVL, market share, complete transaction volume or unique humans. Fees are transaction network fees in the inspected sample, not protocol revenue. Program-address signature queries can return transactions that only reference a program.</p></Panel>
+        </>}
+
+        {tab === 'tools' && <><div className="intro"><div><span className="eyebrow">05 / ON-CHAIN TOOLS</span><h2>Query the chain directly.</h2><p>Account metadata, recent address signatures and parsed transaction details from public RPC.</p></div><span className="source-chip">READ ONLY</span></div>
+          <Panel title="Address inspector" subtitle="Check whether an account exists, its owner program, SOL balance and latest 15 signatures.">
+            <div className="lookup"><input value={address} onChange={e => setAddress(e.target.value)} placeholder="Account / program address"/><button onClick={() => void lookupAddress()} disabled={!address || !!busy}>Inspect address</button></div>
+            {addressResult && <><div className="metric-grid compact"><Metric label="ACCOUNT EXISTS" value={addressResult.exists ? 'Yes' : 'No'} note="getAccountInfo"/><Metric label="SOL BALANCE" value={fmt(addressResult.balanceSol, 6)} note="Confirmed balance"/><Metric label="EXECUTABLE" value={addressResult.executable == null ? '—' : String(addressResult.executable)} note="Program account flag"/></div><p className="muted">Owner: <code>{addressResult.owner || '—'}</code></p><JsonRows rows={addressResult.recentSignatures || []}/><p className="muted">{addressResult.caveat}</p></>}
+          </Panel>
+          <Panel title="Transaction inspector" subtitle="Paste a transaction signature to retrieve parsed metadata and instructions.">
+            <div className="lookup"><input value={signature} onChange={e => setSignature(e.target.value)} placeholder="Transaction signature"/><button onClick={() => void lookupTx()} disabled={!signature || !!busy}>Inspect transaction</button></div>
+            {txResult && (txResult.found ? <><div className="metric-grid compact"><Metric label="STATUS" value={txResult.status} note="meta.err"/><Metric label="SLOT" value={fmt(txResult.slot, 0)} note="Confirmed slot"/><Metric label="NETWORK FEE" value={fmt(txResult.feeSol, 9) + ' SOL'} note="Transaction fee"/></div><p className="muted">Block time: {txResult.blockTime ? new Date(txResult.blockTime * 1000).toLocaleString() : 'Unavailable'}</p><h3 className="subhead">Account keys</h3><div className="rows">{(txResult.accountKeys || []).map((k: string) => <div className="data-row" key={k}><code>{k}</code></div>)}</div><h3 className="subhead">Parsed instructions</h3><pre className="json">{JSON.stringify(txResult.instructions, null, 2)}</pre></> : <p className="muted">Transaction not found by this RPC node.</p>)}
+          </Panel>
+        </>}
+        <footer className="footer"><span>INDEPENDENTCHAIN · BETA 0.2</span><span>Source: Solana public mainnet-beta RPC · commitment: confirmed</span><span>Wallet addresses are not people · no paid rankings</span></footer>
+      </div>
+    </main>
+  </div>;
+}

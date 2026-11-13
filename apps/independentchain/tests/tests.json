@@ -1,0 +1,85 @@
+[
+  {
+    "name": "Load live network observations",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "network RPC telemetry",
+      "validator metrics",
+      "historical snapshots"
+    ],
+    "description": "Loads actual Solana RPC values and stored network observations without fabricating missing data.",
+    "steps": [
+      "Open the Network Observatory",
+      "Wait for RPC and history requests",
+      "Inspect health, slot, throughput and validator values"
+    ],
+    "expected": "RPC-derived values or explicit unavailable states are shown with sampled throughput and source qualifications."
+  },
+  {
+    "name": "Load curated dApp program observations",
+    "viewport": "desktop",
+    "covers": [
+      "dApp registry",
+      "on-chain executable validation",
+      "sampled program signatures"
+    ],
+    "description": "Checks curated program IDs against mainnet account metadata and returns bounded signature samples.",
+    "steps": [
+      "Open dApp Intelligence",
+      "Wait for program RPC queries",
+      "Inspect executable status and observed signature counts"
+    ],
+    "expected": "Each program shows its on-chain validation result and bounded sample count, or an explicit RPC error."
+  },
+  {
+    "name": "Inspect token mint and wallet data",
+    "viewport": "desktop",
+    "covers": [
+      "token supply lookup",
+      "largest token accounts",
+      "wallet SOL balance",
+      "parsed token accounts"
+    ],
+    "description": "Verifies token and wallet lookups return live RPC fields and show limitations.",
+    "steps": [
+      "Open Token & Wallet Research",
+      "Enter a valid token mint and inspect supply",
+      "Enter a valid wallet address and inspect balances and token accounts"
+    ],
+    "expected": "Supply, largest accounts, native balance and parsed token accounts are displayed from RPC or an explicit error is shown."
+  },
+  {
+    "name": "Inspect protocol sample and transaction details",
+    "viewport": "desktop",
+    "covers": [
+      "protocol activity sample",
+      "sampled transaction fees",
+      "address inspector",
+      "transaction inspector"
+    ],
+    "description": "Verifies protocol metrics and chain-inspection tools use bounded real RPC queries.",
+    "steps": [
+      "Open Protocol & DeFi Analytics",
+      "Inspect sampled signatures, transactions and fees",
+      "Open On-chain Tools and inspect an address and a transaction"
+    ],
+    "expected": "Sampled metrics include scope caveats; address and transaction lookups show real RPC metadata or explicit not-found/error states."
+  },
+  {
+    "name": "Reject invalid address input on mobile",
+    "viewport": "mobile",
+    "covers": [
+      "input validation",
+      "mobile responsive research navigation",
+      "visible lookup errors"
+    ],
+    "description": "Checks invalid address input is rejected and the beta remains usable on a phone.",
+    "steps": [
+      "Open Token & Wallet Research on mobile",
+      "Enter an invalid mint address and submit",
+      "Open On-chain Tools and inspect the responsive layout"
+    ],
+    "expected": "The API rejects malformed addresses with a visible error and the interface remains readable without horizontal overflow."
+  }
+]

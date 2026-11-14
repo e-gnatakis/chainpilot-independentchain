@@ -19,6 +19,8 @@ jobs:
           cache-dependency-path: apps/independentchain/package.json
       - run: npm install
       - run: npm run build
+      - run: npm run typecheck
+      - run: npm run typecheck
   chainpilot:
     runs-on: ubuntu-latest
     defaults:

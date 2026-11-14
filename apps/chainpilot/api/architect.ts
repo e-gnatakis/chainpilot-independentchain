@@ -1,4 +1,5 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+type VercelRequest = { method?: string; body?: any };
+type VercelResponse = { status(code:number): VercelResponse; json(body:unknown): VercelResponse };
 export default async function handler(req:VercelRequest,res:VercelResponse){
  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
  const idea=typeof req.body?.idea==='string'?req.body.idea.trim():'';

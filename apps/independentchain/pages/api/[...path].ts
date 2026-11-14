@@ -55,6 +55,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const results = await Promise.all(PROGRAMS.map(async p => { try { const sigs = await rpc('getSignaturesForAddress',[p.id,{limit:12,commitment:'confirmed'}]) as any[]; const txs = await Promise.all((sigs || []).slice(0,6).map((s:any)=>rpc('getTransaction',[s.signature,{encoding:'jsonParsed',commitment:'confirmed',maxSupportedTransactionVersion:0}]).catch(()=>null))); const valid=txs.filter(Boolean) as any[]; const payers=new Set(valid.map((tx:any)=>{const k=tx?.transaction?.message?.accountKeys?.[0];return typeof k==='string'?k:k?.pubkey;}).filter(Boolean)); return {...p,status:'available',observedSignatures:sigs?.length??0,inspectedTransactions:valid.length,successfulTransactions:valid.filter((tx:any)=>tx?.meta?.err==null).length,distinctSampledFeePayers:payers.size,sampledFeesSol:valid.reduce((n:number,tx:any)=>n+Number(tx?.meta?.fee??0),0)/1e9,latestObserved:sigs?.[0]?.blockTime??null}; } catch { return {...p,status:'unavailable'}; } }));
       return send(res,200,{programs:results,sampledAt:new Date().toISOString(),source:'Solana public mainnet-beta RPC',methodology:'At most 12 recent signatures and 6 fetched transactions per program. These samples are not total protocol fees, revenue, TVL or users.'});
     }
+    if (route === '/research/ecosystem') {
+      const r = await fetch('https://api.llama.fi/protocols', { signal: AbortSignal.timeout(20000), headers: { 'accept': 'application/json' } });
+      if (!r.ok) throw new Error('DeFiLlama protocols endpoint returned HTTP ' + r.status);
+      const all = await r.json() as any[];
+      const chain = String(q.chain || '').trim().toLowerCase();
+      const protocols = all.filter((p:any) => Array.isArray(p.chains) && (!chain || p.chains.some((c:string)=>c.toLowerCase()===chain)) && Number.isFinite(Number(p.tvl)))
+        .sort((a:any,b:any)=>Number(b.tvl)-Number(a.tvl)).slice(0,100)
+        .map((p:any)=>({id:p.id,slug:p.slug,name:p.name,category:p.category||'Uncategorized',chains:p.chains,tvlUsd:Number(p.tvl),change1d:p.change_1d??null,change7d:p.change_7d??null,url:p.url||null,symbol:p.symbol||null}));
+      return send(res,200,{protocols,chain:chain||'all',count:protocols.length,source:'DeFiLlama public API',sourceUrl:'https://api.llama.fi/protocols',sampledAt:new Date().toISOString(),methodology:'Provider-reported TVL and protocol metadata. Coverage, inclusion and TVL methodology are defined by DeFiLlama. TVL is not revenue, liquidity available for withdrawal, or proof of protocol safety.'});
+    }
     if (route === '/research/tvl') {
       const rows = await supabase('/rest/v1/defi_tvl_observations?select=network,observed_at,tvl_usd,metric_key,source_url&order=observed_at.desc&limit=200');
       return send(res,200,{observations:rows,source:'Existing IndependentChain Supabase ingestion',sampledAt:new Date().toISOString(),methodology:'Historical observations as stored by configured upstream providers; not independently audited TVL.'});
@@ -67,8 +77,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (route === '/research/wallet' || route === '/tools/address') {
       const address=String(q.address||'').trim(); if(!validSolana(address)||address.length>44) return send(res,400,{error:'Enter a valid Solana address.'});
-      const [balance,signatures,account]=await Promise.all([rpc('getBalance',[address,{commitment:'confirmed'}]),rpc('getSignaturesForAddress',[address,{limit:20,commitment:'confirmed'}]),rpc('getAccountInfo',[address,{encoding:'base64',commitment:'confirmed'}])]);
-      return send(res,200,{address,balanceSol:Number((balance as any)?.value??0)/1e9,recentSignatures:signatures,account:(account as any)?.value?{owner:(account as any).value.owner,executable:(account as any).value.executable,lamports:(account as any).value.lamports}:null,source:'Solana public mainnet-beta RPC',sampledAt:new Date().toISOString(),caveat:'Bounded RPC view; an address is not necessarily one person or entity.'});
+      const [balance,signatures,account,tokens]=await Promise.all([rpc('getBalance',[address,{commitment:'confirmed'}]),rpc('getSignaturesForAddress',[address,{limit:20,commitment:'confirmed'}]),rpc('getAccountInfo',[address,{encoding:'base64',commitment:'confirmed'}]),rpc('getTokenAccountsByOwner',[address,{programId:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'},{encoding:'jsonParsed',commitment:'confirmed'}])]);
+      const tokenAccounts=(((tokens as any)?.value)||[]).map((row:any)=>({mint:row.account?.data?.parsed?.info?.mint,amount:row.account?.data?.parsed?.info?.tokenAmount?.uiAmountString,decimals:row.account?.data?.parsed?.info?.tokenAmount?.decimals,state:row.account?.data?.parsed?.info?.state}));
+      return send(res,200,{address,balanceSol:Number((balance as any)?.value??0)/1e9,tokenAccounts,recentSignatures:signatures,account:(account as any)?.value?{owner:(account as any).value.owner,executable:(account as any).value.executable,lamports:(account as any).value.lamports}:null,source:'Solana public mainnet-beta RPC',sampledAt:new Date().toISOString(),caveat:'Bounded RPC view; an address is not necessarily one person or entity.'});
     }
     if (route === '/tools/transaction') {
       const signature=String(q.signature||'').trim(); if(!/^[1-9A-HJ-NP-Za-km-z]{80,100}$/.test(signature)) return send(res,400,{error:'Enter a valid transaction signature.'});

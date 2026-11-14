@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink } from 'lucide-react';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink, AlertTriangle } from 'lucide-react';
 
-type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools';
+type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
 const tabs: { id: Tab; label: string; icon: any }[] = [
   { id: 'network', label: 'Network Observatory', icon: Activity },
   { id: 'dapps', label: 'dApp Intelligence', icon: Blocks },
   { id: 'tokens', label: 'Token & Wallet Research', icon: Wallet },
   { id: 'defi', label: 'Protocol & DeFi Analytics', icon: Layers3 },
   { id: 'tools', label: 'On-chain Tools', icon: Wrench },
+  { id: 'scams', label: 'Rugpull & Scam Intel', icon: AlertTriangle },
 ];
 const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
 const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
@@ -29,6 +30,9 @@ export default function Home() {
   const [network, setNetwork] = useState<any>(null);
   const [history, setHistory] = useState<any>(null);
   const [dapps, setDapps] = useState<any>(null);
+  const [ecosystem, setEcosystem] = useState<any>(null);
+  const [scamIntel, setScamIntel] = useState<any>(null);
+  const [tvl, setTvl] = useState<any>(null);
   const [protocols, setProtocols] = useState<any>(null);
   const [token, setToken] = useState<any>(null);
   const [wallet, setWallet] = useState<any>(null);
@@ -51,14 +55,20 @@ export default function Home() {
   }, []);
   const loadDapps = useCallback(async () => {
     setBusy('dapps'); setErrorText('');
-    try { const r = await api.get('/api/research/dapps'); setDapps(r.data); }
+    try { const [r,e] = await Promise.all([api.get('/api/research/dapps'),api.get('/api/research/ecosystem')]); setDapps(r.data); setEcosystem(e.data); }
     catch (e: any) { setErrorText(e?.message || 'dApp query failed'); }
     finally { setBusy(''); }
   }, []);
   const loadProtocols = useCallback(async () => {
     setBusy('defi'); setErrorText('');
-    try { const r = await api.get('/api/research/protocols'); setProtocols(r.data); }
+    try { const [r,t] = await Promise.all([api.get('/api/research/protocols'),api.get('/api/research/tvl')]); setProtocols(r.data); setTvl(t.data); }
     catch (e: any) { setErrorText(e?.message || 'Protocol query failed'); }
+    finally { setBusy(''); }
+  }, []);
+  const loadScams = useCallback(async () => {
+    setBusy('scams'); setErrorText('');
+    try { const r = await api.get('/api/research/scams'); setScamIntel(r.data); }
+    catch (e: any) { setErrorText(e?.message || 'Scam intelligence query failed'); }
     finally { setBusy(''); }
   }, []);
   const lookupToken = async () => { setBusy('token'); setErrorText(''); try { const r = await api.get('/api/research/token?mint=' + encodeURIComponent(mint)); setToken(r.data); } catch (e: any) { setErrorText(e?.message || 'Token query failed'); } finally { setBusy(''); } };
@@ -67,7 +77,7 @@ export default function Home() {
   const lookupTx = async () => { setBusy('transaction'); setErrorText(''); try { const r = await api.get('/api/tools/transaction?signature=' + encodeURIComponent(signature)); setTxResult(r.data); } catch (e: any) { setErrorText(e?.message || 'Transaction query failed'); } finally { setBusy(''); } };
 
   useEffect(() => { void loadNetwork(); }, [loadNetwork]);
-  useEffect(() => { if (tab === 'dapps' && !dapps) void loadDapps(); if (tab === 'defi' && !protocols) void loadProtocols(); }, [tab, dapps, protocols, loadDapps, loadProtocols]);
+  useEffect(() => { if (tab === 'dapps' && !dapps) void loadDapps(); if (tab === 'defi' && !protocols) void loadProtocols(); if (tab === 'scams' && !scamIntel) void loadScams(); }, [tab, dapps, protocols, scamIntel, loadDapps, loadProtocols, loadScams]);
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -78,7 +88,7 @@ export default function Home() {
       <div className="sidebar-foot">BETA 0.2 · SOLANA MAINNET</div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span>INDEPENDENTCHAIN / BETA</span><h1>{tabs.find(t => t.id === tab)?.label}</h1></div><button className="refresh" onClick={() => tab === 'network' ? void loadNetwork() : tab === 'dapps' ? void loadDapps() : tab === 'defi' ? void loadProtocols() : setErrorText('Run a lookup to refresh this view.')} disabled={!!busy}><RefreshCw size={15}/> Refresh</button></header>
+      <header className="topbar"><div><span>INDEPENDENTCHAIN / BETA</span><h1>{tabs.find(t => t.id === tab)?.label}</h1></div><button className="refresh" onClick={() => tab === 'network' ? void loadNetwork() : tab === 'dapps' ? void loadDapps() : tab === 'defi' ? void loadProtocols() : tab === 'scams' ? void loadScams() : setErrorText('Run a lookup to refresh this view.')} disabled={!!busy}><RefreshCw size={15}/> Refresh</button></header>
       <div className="content">
         {errorText && <div className="error-banner">{errorText}</div>}
         {busy && <div className="loading-line">Querying Solana mainnet RPC…</div>}
@@ -101,6 +111,10 @@ export default function Home() {
 
         {tab === 'dapps' && <><div className="intro"><div><span className="eyebrow">02 / DAPP INTELLIGENCE</span><h2>Program-level activity, sampled.</h2><p>Curated program registry with on-chain executable checks and recent address-signature observations.</p></div><span className="beta-chip">BETA · LIMITED COVERAGE</span></div>
           <div className="cards">{(dapps?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category} <span className={p.executable ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="OBSERVED SIGNATURES" value={fmt(p.observedSignatures, 0)} note="Latest 20 returned"/><Metric label="EXECUTABLE" value={p.executable === null ? 'Unknown' : p.executable ? 'Yes' : 'No'} note="Account metadata"/></div>{p.latestObserved && <small>Latest returned block time: {new Date(p.latestObserved * 1000).toLocaleString()}</small>}</article>)}</div>
+          <Panel title="Protocol ecosystem directory" subtitle={ecosystem?.methodology || 'Loading provider directory.'}>
+            <div className="table-wrap"><table><thead><tr><th>Protocol</th><th>Category</th><th>Chains</th><th>TVL (USD)</th><th>24h</th><th>7d</th></tr></thead><tbody>{(ecosystem?.protocols || []).slice(0,40).map((p:any)=><tr key={p.id || p.slug}><td><strong>{p.name}</strong>{p.url && <div><a href={p.url} target="_blank" rel="noreferrer">Official site <ExternalLink size={11}/></a></div>}</td><td>{p.category}</td><td>{(p.chains||[]).slice(0,3).join(', ')}{(p.chains||[]).length>3?'…':''}</td><td>{fmt(p.tvlUsd,0)}</td><td>{p.change1d==null?'—':fmt(p.change1d,2)+'%'}</td><td>{p.change7d==null?'—':fmt(p.change7d,2)+'%'}</td></tr>)}</tbody></table></div>
+            <p className="muted">Showing up to 40 of {fmt(ecosystem?.count,0)} returned protocols. Rankings are sorted by provider-reported TVL, not editorial endorsement.</p>
+          </Panel>
           <Panel title="Coverage & methodology" subtitle={dapps?.methodology || 'Data will appear after the first successful RPC query.'}><p className="muted">Registry is curated, not exhaustive. A program signature count is not the number of successful calls, users, or total transactions. Program IDs and executable status are checked against mainnet.</p></Panel>
         </>}
 
@@ -117,6 +131,10 @@ export default function Home() {
 
         {tab === 'defi' && <><div className="intro"><div><span className="eyebrow">04 / PROTOCOL & DEFI ANALYTICS</span><h2>Observe selected protocol activity.</h2><p>Small, reproducible samples of recent program-address signatures and transaction metadata.</p></div><span className="beta-chip">SAMPLED · NOT TVL</span></div>
           <div className="cards">{(protocols?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category}<span className={p.status === 'available' ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="SIGNATURES RETURNED" value={fmt(p.observedSignatures, 0)} note="Latest 12 requested"/><Metric label="TX INSPECTED" value={fmt(p.inspectedTransactions, 0)} note="Up to 6 per program"/><Metric label="SUCCESSFUL TX" value={fmt(p.successfulTransactions, 0)} note="Within fetched sample"/><Metric label="SAMPLED FEES" value={p.sampledFeesSol == null ? '—' : fmt(p.sampledFeesSol, 6) + ' SOL'} note="Fetched transaction fees"/><Metric label="FEE PAYERS" value={fmt(p.distinctSampledFeePayers, 0)} note="Distinct sampled fee-payer addresses"/></div></article>)}</div>
+          <Panel title="Historical DeFi TVL observations" subtitle={tvl?.methodology || 'Loading stored observations.'}>
+            <div className="rows">{(tvl?.observations || []).slice(0,20).map((o:any,i:number)=><div className="data-row" key={i}><span>{o.network}</span><strong>${fmt(Number(o.tvl_usd),0)}</strong><small>{o.observed_at ? new Date(o.observed_at).toLocaleString() : '—'}</small></div>)}</div>
+            <p className="muted">Latest 20 stored observations from our existing ingestion pipeline. Provider methodology and timestamp are retained.</p>
+          </Panel>
           <Panel title="What these numbers do not mean" subtitle={protocols?.methodology || 'Awaiting RPC sample.'}><p className="muted">This beta does not claim protocol revenue, TVL, market share, complete transaction volume or unique humans. Fees are transaction network fees in the inspected sample, not protocol revenue. Program-address signature queries can return transactions that only reference a program.</p></Panel>
         </>}
 
@@ -129,6 +147,13 @@ export default function Home() {
             <div className="lookup"><input value={signature} onChange={e => setSignature(e.target.value)} placeholder="Transaction signature"/><button onClick={() => void lookupTx()} disabled={!signature || !!busy}>Inspect transaction</button></div>
             {txResult && (txResult.found ? <><div className="metric-grid compact"><Metric label="STATUS" value={txResult.status} note="meta.err"/><Metric label="SLOT" value={fmt(txResult.slot, 0)} note="Confirmed slot"/><Metric label="NETWORK FEE" value={fmt(txResult.feeSol, 9) + ' SOL'} note="Transaction fee"/></div><p className="muted">Block time: {txResult.blockTime ? new Date(txResult.blockTime * 1000).toLocaleString() : 'Unavailable'}</p><h3 className="subhead">Account keys</h3><div className="rows">{(txResult.accountKeys || []).map((k: string) => <div className="data-row" key={k}><code>{k}</code></div>)}</div><h3 className="subhead">Parsed instructions</h3><pre className="json">{JSON.stringify(txResult.instructions, null, 2)}</pre></> : <p className="muted">Transaction not found by this RPC node.</p>)}
           </Panel>
+        </>}
+        {tab === 'scams' && <><div className="intro"><div><span className="eyebrow">06 / RUGPULL & SCAM INTELLIGENCE</span><h2>Evidence before accusation.</h2><p>Incident tracking will distinguish confirmed losses, verified malicious contracts and unconfirmed risk signals.</p></div><span className="beta-chip">FEED INTEGRATION PENDING</span></div>
+          <Panel title="Current intelligence feed" subtitle={scamIntel?.methodology || 'Checking configured sources.'}>
+            <div className="metric-grid compact"><Metric label="CONFIRMED INCIDENTS" value={fmt(scamIntel?.incidents?.length,0)} note="Records in connected feed"/><Metric label="FEED STATUS" value={scamIntel?.status || 'Loading'} note="No inference from missing data"/><Metric label="LAST CHECK" value={scamIntel?.updatedAt ? new Date(scamIntel.updatedAt).toLocaleString() : '—'} note="API response time"/></div>
+            <p className="muted">An empty feed does not mean there are no scams. We will not publish allegations until each record has attributable evidence, source links, timestamps, affected chain/address, verification status and confidence. Suspicion indicators will never be presented as proof of fraud.</p>
+          </Panel>
+          <Panel title="Incident classification"><div className="rows">{(scamIntel?.categories || []).map((c:string)=><div className="data-row" key={c}><strong>{c.replaceAll('_',' ')}</strong><span>Separate evidence class</span></div>)}</div></Panel>
         </>}
         <footer className="footer"><span>INDEPENDENTCHAIN · BETA 0.2</span><span>Source: Solana public mainnet-beta RPC · commitment: confirmed</span><span>Wallet addresses are not people · no paid rankings</span></footer>
       </div>

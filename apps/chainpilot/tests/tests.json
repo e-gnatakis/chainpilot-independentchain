@@ -1,0 +1,115 @@
+[
+  {
+    "name": "Generate a Web3 project architecture",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "project architect form",
+      "AI backend generation",
+      "architecture result rendering"
+    ],
+    "description": "Verifies a valid product description can be submitted and a generated engineering plan is shown.",
+    "steps": [
+      "Open Project Architect",
+      "Enter a product idea with at least 12 characters",
+      "Select a target environment and submit"
+    ],
+    "expected": "A structured architecture result appears, or a visible service error is shown if generation is unavailable."
+  },
+  {
+    "name": "Inspect and copy the ERC-20 staking starter",
+    "viewport": "desktop",
+    "covers": [
+      "multi-chain builder",
+      "Solidity starter source",
+      "copy contract source"
+    ],
+    "description": "Verifies the builder exposes the reference token and staking implementation and its copy action works.",
+    "steps": [
+      "Open Multi-chain Builder",
+      "Inspect BenchmarkToken and StakingBenchmark",
+      "Select Copy source"
+    ],
+    "expected": "The Solidity starter is visible and the copy action gives a copied confirmation when clipboard access is available."
+  },
+  {
+    "name": "Track verification gates on mobile",
+    "viewport": "mobile",
+    "covers": [
+      "mobile navigation",
+      "security verification checklist",
+      "manual evidence status"
+    ],
+    "description": "Verifies a mobile user can open the security workspace and change a checklist state.",
+    "steps": [
+      "Open navigation",
+      "Select Security & Verification",
+      "Toggle a pending checklist item"
+    ],
+    "expected": "The workspace is usable on mobile and the selected item visibly changes status."
+  },
+  {
+    "name": "Filter chain intelligence metrics",
+    "viewport": "desktop",
+    "covers": [
+      "chain intelligence table",
+      "metric filtering",
+      "sample-data disclosure"
+    ],
+    "description": "Verifies metric filtering works and sample data is disclosed.",
+    "steps": [
+      "Open Chain Intelligence",
+      "Enter fees in the metric filter",
+      "Inspect the disclosure and filtered table"
+    ],
+    "expected": "Only matching metrics remain and the dataset is clearly labelled demonstration data."
+  },
+  {
+    "name": "Persist sandbox credit purchase, consumption and reset",
+    "viewport": "mobile",
+    "covers": [
+      "payments and credits navigation",
+      "simulated credit purchase",
+      "credit balance accounting",
+      "backend database persistence",
+      "reload persistence",
+      "usage consumption",
+      "transaction ledger",
+      "sandbox reset",
+      "no real funds disclosure",
+      "deployment safety boundary"
+    ],
+    "description": "Verifies backend-persisted demo credit accounting survives reload and reset without implying real payment settlement.",
+    "steps": [
+      "Open Payments & Credits",
+      "Select 500 credits and simulate purchase",
+      "Run the 10-credit architecture task",
+      "Confirm balance and ledger update",
+      "Refresh the page and reopen Payments & Credits",
+      "Verify the balance and recent ledger entries remain",
+      "Reset the sandbox and inspect production boundary"
+    ],
+    "expected": "Balance increases by 500 then decreases by 10; after refresh the same backend ledger is restored; reset restores 250 credits; the anonymous account is sandbox-only and no real funds moved."
+  },
+  {
+    "name": "Use the Local EVM Workbench",
+    "viewport": "mobile",
+    "covers": [
+      "local Foundry setup guidance",
+      "Anvil local chain command",
+      "copyable test commands",
+      "Foundry unit and fuzz test template",
+      "optional fork testing guidance",
+      "no wallet signing or remote execution disclosure"
+    ],
+    "description": "Verifies the local EVM workbench provides copyable setup and test commands and clearly distinguishes guidance from executed tests.",
+    "steps": [
+      "Open navigation and select Local EVM Workbench",
+      "Copy the Foundry installation and project setup commands",
+      "Inspect the Anvil local chain command and Foundry test commands",
+      "Inspect the test template and optional fork rehearsal",
+      "Confirm the page states that no compilation, RPC connection or transaction is performed by ChainPilot"
+    ],
+    "expected": "The workbench displays copyable commands, a test template and optional fork instructions; it does not claim to have run tests or connect to a wallet."
+  }
+]

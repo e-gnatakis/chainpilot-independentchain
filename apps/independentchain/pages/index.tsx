@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@appdeploy/client';
+const api = { get: async (url: string) => { const response = await fetch(url); const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`); return { data }; } };
 import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink } from 'lucide-react';
 
 type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools';

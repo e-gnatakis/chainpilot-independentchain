@@ -1,9 +1,0 @@
-[
-  {
-    "name": "solana-hourly-telemetry",
-    "cron": "0 * * * *",
-    "handler": "hourlySolanaSampler",
-    "timezone": "UTC",
-    "payload": {}
-  }
-]

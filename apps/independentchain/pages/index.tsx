@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@appdeploy/client';
+import { api } from '../lib/api';
 import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink } from 'lucide-react';
 
 type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools';

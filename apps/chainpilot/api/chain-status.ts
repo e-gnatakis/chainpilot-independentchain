@@ -1,4 +1,5 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
+type NextApiRequest = { method?: string };
+type NextApiResponse = { setHeader(name:string,value:string):void; status(code:number):NextApiResponse; json(body:unknown):NextApiResponse };
 type Target={key:string;name:string;kind:'evm'|'solana';url:string;expectedChainId?:number};
 const targets:Target[]=[
  {key:'ethereum',name:'Ethereum',kind:'evm',url:'https://ethereum-rpc.publicnode.com',expectedChainId:1},

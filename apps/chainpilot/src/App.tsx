@@ -2,28 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { scanSolidity } from './securityScanner';
 import {
-  Activity,
   ArrowDownRight,
   ArrowUpRight,
   Bot,
-  Box,
   Check,
   ChevronDown,
   CircleHelp,
   Code2,
   Copy,
-  Cpu,
   Database,
   FileCode2,
-  GitBranch,
-  Globe2,
   LayoutDashboard,
   LockKeyhole,
   Menu,
   Network,
-  Play,
   Rocket,
-  Search,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -170,7 +163,7 @@ function App() {
   const [architectError, setArchitectError] = useState('');
   const [copied, setCopied] = useState(false);
   const [checks, setChecks] = useState([true, true, false, false]);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm] = useState('');
   const [creditBalance, setCreditBalance] = useState(250);
   const [creditSpent, setCreditSpent] = useState(0);
   const [paymentEvents, setPaymentEvents] = useState([{ id: 'CP-0001', label: 'Demo account funded', amount: 250, status: 'SIMULATED', time: 'Initial setup' }]);
@@ -1074,8 +1067,8 @@ function App() {
               <div className="data-warning"><Database size={17}/><div><strong>Live public RPC observations</strong><span>Read-only block/slot and health checks. Provider endpoints are public and rate-limited; a successful RPC check is not a network SLA.</span></div><span className="data-label">LIVE RPC</span></div>
               {chainError && <div className="error-message">{chainError}</div>}
               <div className="metrics-grid">
-                <Metric label="NETWORKS CHECKED" value={chainData?.networks?.length ?? '—'} delta="Ethereum · Arbitrum · Optimism · BNB · Base · Solana"/>
-                <Metric label="HEALTHY RESPONSES" value={chainData?.networks?.filter((n:any)=>n.status==='healthy').length ?? '—'} delta="Successful health / block query"/>
+                <Metric label="NETWORKS CHECKED" value={String(chainData?.networks?.length ?? '—')} delta="Ethereum · Arbitrum · Optimism · BNB · Base · Solana"/>
+                <Metric label="HEALTHY RESPONSES" value={String(chainData?.networks?.filter((n:any)=>n.status==='healthy').length ?? '—')} delta="Successful health / block query"/>
                 <Metric label="LAST CHECK" value={chainData?.checkedAt ? new Date(chainData.checkedAt).toLocaleTimeString() : '—'} delta={chainLoading?'Refreshing…':'Server timestamp'}/>
                 <Metric label="DATA SOURCE" value="Public RPC" delta="No sponsor ranking"/>
               </div>
@@ -1279,25 +1272,6 @@ function Gate({ title, text }: { title: string; text: string }) {
       <div className="gate-icon">
         <Check size={15} />
       </div>
-      <div>
-        <strong>{title}</strong>
-        <p>{text}</p>
-      </div>
-    </div>
-  );
-}
-function PipelineStep({
-  n,
-  title,
-  text,
-}: {
-  n: string;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="pipeline-step">
-      <span>{n}</span>
       <div>
         <strong>{title}</strong>
         <p>{text}</p>

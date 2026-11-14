@@ -32,6 +32,11 @@ export default function Home() {
   const [dapps, setDapps] = useState<any>(null);
   const [ecosystem, setEcosystem] = useState<any>(null);
   const [scamIntel, setScamIntel] = useState<any>(null);
+  const [riskChain, setRiskChain] = useState('1');
+  const [riskAddress, setRiskAddress] = useState('');
+  const [riskResult, setRiskResult] = useState<any>(null);
+  const [riskBusy, setRiskBusy] = useState(false);
+  const [riskError, setRiskError] = useState('');
   const [tvl, setTvl] = useState<any>(null);
   const [protocols, setProtocols] = useState<any>(null);
   const [token, setToken] = useState<any>(null);
@@ -71,6 +76,12 @@ export default function Home() {
     catch (e: any) { setErrorText(e?.message || 'Scam intelligence query failed'); }
     finally { setBusy(''); }
   }, []);
+  const lookupTokenRisk = async () => {
+    setRiskBusy(true); setRiskError(''); setRiskResult(null);
+    try { const r = await api.get('/api/research/token-security?chain=' + encodeURIComponent(riskChain) + '&address=' + encodeURIComponent(riskAddress)); setRiskResult(r.data); }
+    catch (e:any) { setRiskError(e?.message || 'Token security lookup failed'); }
+    finally { setRiskBusy(false); }
+  };
   const lookupToken = async () => { setBusy('token'); setErrorText(''); try { const r = await api.get('/api/research/token?mint=' + encodeURIComponent(mint)); setToken(r.data); } catch (e: any) { setErrorText(e?.message || 'Token query failed'); } finally { setBusy(''); } };
   const lookupWallet = async () => { setBusy('wallet'); setErrorText(''); try { const r = await api.get('/api/research/wallet?address=' + encodeURIComponent(walletAddress)); setWallet(r.data); } catch (e: any) { setErrorText(e?.message || 'Wallet query failed'); } finally { setBusy(''); } };
   const lookupAddress = async () => { setBusy('address'); setErrorText(''); try { const r = await api.get('/api/tools/address?address=' + encodeURIComponent(address)); setAddressResult(r.data); } catch (e: any) { setErrorText(e?.message || 'Address query failed'); } finally { setBusy(''); } };
@@ -149,6 +160,12 @@ export default function Home() {
           </Panel>
         </>}
         {tab === 'scams' && <><div className="intro"><div><span className="eyebrow">06 / RUGPULL & SCAM INTELLIGENCE</span><h2>Evidence before accusation.</h2><p>Incident tracking will distinguish confirmed losses, verified malicious contracts and unconfirmed risk signals.</p></div><span className="beta-chip">FEED INTEGRATION PENDING</span></div>
+          <Panel title="Live token risk lookup" subtitle="Query provider security indicators for a token contract or Solana mint. This is an assessment aid, not a fraud verdict.">
+            <div className="lookup"><select value={riskChain} onChange={e=>setRiskChain(e.target.value)}><option value="1">Ethereum</option><option value="42161">Arbitrum</option><option value="10">Optimism</option><option value="56">BNB Chain</option><option value="8453">Base</option><option value="137">Polygon</option><option value="43114">Avalanche</option><option value="solana">Solana</option></select><input value={riskAddress} onChange={e=>setRiskAddress(e.target.value)} placeholder={riskChain==='solana'?'Solana mint address':'0x token contract address'}/><button onClick={()=>void lookupTokenRisk()} disabled={!riskAddress||riskBusy}>{riskBusy?'Checking…':'Check token risk'}</button></div>
+            {riskError && <div className="error-banner">{riskError}</div>}
+            {riskResult && <><div className="metric-grid compact"><Metric label="PROVIDER" value="GoPlus" note="External security API"/><Metric label="CHAIN" value={riskResult.chain==='solana'?'Solana':riskResult.chain} note="Provider chain identifier"/><Metric label="CHECKED" value={new Date(riskResult.checkedAt).toLocaleTimeString()} note="Server timestamp"/></div><pre className="json">{JSON.stringify({tokenSecurity:riskResult.tokenSecurity,rugpullAssessment:riskResult.rugpullAssessment},null,2)}</pre><p className="muted">{riskResult.methodology}</p><p className="muted">Source: <a href={riskResult.providerUrl} target="_blank" rel="noreferrer">GoPlus Security documentation <ExternalLink size={11}/></a></p></>}
+            <p className="muted">Requires a GoPlus access token configured server-side. The app never stores that token in browser code. A provider flag is an indicator to investigate, not a definitive rugpull finding.</p>
+          </Panel>
           <Panel title="Current intelligence feed" subtitle={scamIntel?.methodology || 'Checking configured sources.'}>
             <div className="metric-grid compact"><Metric label="CONFIRMED INCIDENTS" value={fmt(scamIntel?.incidents?.length,0)} note="Records in connected feed"/><Metric label="FEED STATUS" value={scamIntel?.status || 'Loading'} note="No inference from missing data"/><Metric label="LAST CHECK" value={scamIntel?.updatedAt ? new Date(scamIntel.updatedAt).toLocaleString() : '—'} note="API response time"/></div>
             <p className="muted">An empty feed does not mean there are no scams. We will not publish allegations until each record has attributable evidence, source links, timestamps, affected chain/address, verification status and confidence. Suspicion indicators will never be presented as proof of fraud.</p>

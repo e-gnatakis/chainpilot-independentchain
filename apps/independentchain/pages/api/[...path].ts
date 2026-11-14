@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xlybzptupdoyjloichhz.supabase.co';
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const GOPLUS_TOKEN = process.env.GOPLUS_ACCESS_TOKEN;
 const PROGRAMS = [
   { name: 'Jupiter v6', category: 'DEX aggregator', id: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4' },
   { name: 'Orca Whirlpool', category: 'AMM / liquidity', id: 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc' },
@@ -70,6 +71,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!KEY) return send(res,200,{status:'not_configured',observations:[],sampledAt:new Date().toISOString(),methodology:'Existing Supabase TVL observations are preserved but not exposed until the server-side Supabase key is configured.'});
       const rows = await supabase('/rest/v1/defi_tvl_observations?select=network,observed_at,tvl_usd,metric_key,source_url&order=observed_at.desc&limit=200');
       return send(res,200,{observations:rows,source:'Existing IndependentChain Supabase ingestion',sampledAt:new Date().toISOString(),methodology:'Historical observations as stored by configured upstream providers; not independently audited TVL.'});
+    }
+    if (route === '/research/token-security') {
+      const chain = String(q.chain || '1');
+      const address = String(q.address || '').trim();
+      const solana = chain === 'solana';
+      const supportedEvm = new Set(['1','56','42161','10','8453','137','43114']);
+      if (solana ? !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address) : (!supportedEvm.has(chain) || !/^0x[a-fA-F0-9]{40}$/.test(address))) return send(res,400,{error:'Unsupported chain or invalid token address.'});
+      if (!GOPLUS_TOKEN) return send(res,503,{error:'GoPlus access token is not configured. Add GOPLUS_ACCESS_TOKEN as a server-side environment variable.'});
+      const base = solana ? 'https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses=' : 'https://api.gopluslabs.io/api/v1/token_security/'+chain+'?contract_addresses=';
+      const r = await fetch(base+encodeURIComponent(address),{headers:{accept:'application/json',Authorization:'Bearer '+GOPLUS_TOKEN},signal:AbortSignal.timeout(15000)});
+      const data = await r.json() as any;
+      if (!r.ok || data?.code !== 1) return send(res,r.status===401||r.status===403?502: r.status,{error:data?.message||'GoPlus security lookup failed.'});
+      let rugpull:any=null;
+      if (!solana) {
+        const rr=await fetch('https://api.gopluslabs.io/api/v1/rugpull_detecting/'+chain+'?contract_addresses='+encodeURIComponent(address),{headers:{accept:'application/json',Authorization:'Bearer '+GOPLUS_TOKEN},signal:AbortSignal.timeout(15000)});
+        const rd=await rr.json() as any;
+        rugpull=rr.ok&&rd?.code===1?rd.result??null:{status:'unavailable',message:rd?.message||'Rugpull endpoint unavailable'};
+      }
+      return send(res,200,{chain,address,provider:'GoPlus Security API',providerUrl:'https://docs.gopluslabs.io/',checkedAt:new Date().toISOString(),tokenSecurity:data.result??null,rugpullAssessment:rugpull,methodology:'Provider-generated security indicators, not an independent audit or proof of fraud. Results may be incomplete, delayed or false positive; interpret each field in context.'});
     }
     if (route === '/research/scams') return send(res,200,{incidents:[],status:'no_curated_feed_connected',methodology:'No scam allegations are shown until supported by attributable evidence. Future records must include source, timestamp, chain, address, confidence and verification status.',categories:['confirmed_exploit','confirmed_rugpull','phishing','malicious_contract','suspicious_activity'],updatedAt:new Date().toISOString()});
     if (route === '/research/token') {

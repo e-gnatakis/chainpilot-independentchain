@@ -204,6 +204,21 @@ function App() {
       .finally(() => setCreditLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (active !== 'Chain Intelligence') return;
+    let current = true;
+    setChainLoading(true);
+    fetch('/api/chain-status')
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.networks)) throw new Error(data.error || 'Network monitor unavailable');
+        if (current) { setChainData(data); setChainError(''); }
+      })
+      .catch(error => { if (current) setChainError(error instanceof Error ? error.message : 'Network monitor unavailable'); })
+      .finally(() => { if (current) setChainLoading(false); });
+    return () => { current = false; };
+  }, [active]);
+
   async function submitCreditAction(action: 'purchase' | 'consume' | 'reset', amount: number, label: string) {
     if (!creditAccountId) return;
     setCreditError('');
@@ -1160,7 +1175,7 @@ function App() {
           )}
           {active === 'Payments & Credits' && (
             <div className="content-stack">
-              <div className="data-warning"><ShieldCheck size={18} /><div><strong>Persistent sandbox ledger — no real funds</strong><p>Entries are saved in the backend for this browser profile. This anonymous demo account is not authenticated, transferable or redeemable, and it does not connect a wallet, payment provider or blockchain.</p></div></div>
+              <div className="data-warning"><ShieldCheck size={18} /><div><strong>Persistent sandbox ledger — no real funds</strong><p>Entries are saved in this browser's local storage. This anonymous demo account is not authenticated, transferable or redeemable, and it does not connect a wallet, payment provider or blockchain.</p></div></div>
               <div className="metrics-grid">
                 <Metric label="Available AI credits" value={creditBalance.toLocaleString()} delta="Demo credits" />
                 <Metric label="Credits consumed" value={creditSpent.toLocaleString()} delta="Saved sandbox usage" />

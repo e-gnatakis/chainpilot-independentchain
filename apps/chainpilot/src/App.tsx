@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './api';
+import { scanSolidity } from './securityScanner';
 import {
   Activity,
   ArrowDownRight,
@@ -179,6 +180,11 @@ function App() {
   const [creditLoading, setCreditLoading] = useState(true);
   const [creditError, setCreditError] = useState('');
   const [copiedCommand, setCopiedCommand] = useState('');
+  const [securitySource, setSecuritySource] = useState(contractCode);
+  const [securityFindings, setSecurityFindings] = useState<ReturnType<typeof scanSolidity> | null>(null);
+  const [chainData, setChainData] = useState<any>(null);
+  const [chainLoading, setChainLoading] = useState(false);
+  const [chainError, setChainError] = useState('');
 
   useEffect(() => {
     let accountId = window.localStorage.getItem('chainpilot-sandbox-account');
@@ -281,6 +287,8 @@ function App() {
       setCopiedCommand('');
     }
   }
+
+  function runSecurityScan() { setSecurityFindings(scanSolidity(securitySource)); }
 
   function toggleCheck(index: number) {
     setChecks(current =>
@@ -1036,140 +1044,30 @@ function App() {
                   text="Model flash loans, reward manipulation and timing abuse."
                 />
               </div>
+              <div className="panel">
+                <div className="panel-heading"><div><h3>Local Solidity pattern scanner</h3><p>Run transparent heuristic checks against a contract snippet. Code stays in this browser.</p></div><span className="output-state">EARLY BETA</span></div>
+                <textarea value={securitySource} onChange={e => setSecuritySource(e.target.value)} rows={12} spellCheck={false} style={{width:'100%',fontFamily:'monospace',fontSize:12}} aria-label="Solidity source to scan" />
+                <div className="panel-actions"><button className="primary-button" onClick={runSecurityScan}>Run static pattern checks</button><span className="muted">{securitySource.length.toLocaleString()} characters · local-only analysis</span></div>
+                {securityFindings && <div className="scan-results"><div className="metric-grid compact"><Metric label="FINDINGS" value={securityFindings.length} note="Pattern matches only"/><Metric label="HIGH / CRITICAL" value={securityFindings.filter(f=>f.severity==='high'||f.severity==='critical').length} note="Requires manual triage"/></div>{securityFindings.length ? securityFindings.map((f,i)=><article className="result-card" key={f.ruleId+'-'+i}><div className="card-kicker">{f.ruleId} · LINE {f.line} <span className={f.severity==='critical'||f.severity==='high'?'status-warn':'status-good'}>{f.severity.toUpperCase()}</span></div><h4>{f.title}</h4><p>{f.description}</p><pre className="json">{f.evidence}</pre><p className="muted">Remediation: {f.remediation}</p></article>) : <p className="muted">No configured patterns matched. This is not evidence that the contract is secure.</p>}</div>}
+                <div className="notice-box warning"><CircleHelp size={17}/><p><strong>Strict limitation</strong><br/>This is a small heuristic scanner, not Slither, Mythril, a formal verification engine or a professional audit. It can miss vulnerabilities and produce false positives. Never deploy based on this result alone.</p></div>
+              </div>
             </div>
           )}
 
           {active === 'Chain Intelligence' && (
             <div className="content-stack">
-              <div className="data-warning">
-                <Database size={17} />
-                <div>
-                  <strong>Demonstration dataset</strong>
-                  <span>
-                    Values below are illustrative UI examples, not live
-                    blockchain data. Provider connectors have not yet been wired
-                    into this application.
-                  </span>
-                </div>
-                <span className="data-label">SAMPLE</span>
-              </div>
+              <div className="data-warning"><Database size={17}/><div><strong>Live public RPC observations</strong><span>Read-only block/slot and health checks. Provider endpoints are public and rate-limited; a successful RPC check is not a network SLA.</span></div><span className="data-label">LIVE RPC</span></div>
+              {chainError && <div className="error-message">{chainError}</div>}
               <div className="metrics-grid">
-                <Metric
-                  label="Network coverage"
-                  value="02"
-                  delta="Illustrative EVM networks"
-                />
-                <Metric
-                  label="Data freshness"
-                  value="—"
-                  delta="No live feed connected"
-                  positive={false}
-                />
-                <Metric
-                  label="Metric provenance"
-                  value="0%"
-                  delta="Awaiting source integration"
-                  positive={false}
-                />
-                <Metric
-                  label="Confidence score"
-                  value="N/A"
-                  delta="Not calculated"
-                  positive={false}
-                />
+                <Metric label="NETWORKS CHECKED" value={chainData?.networks?.length ?? '—'} delta="Ethereum · Arbitrum · Optimism · BNB · Base · Solana"/>
+                <Metric label="HEALTHY RESPONSES" value={chainData?.networks?.filter((n:any)=>n.status==='healthy').length ?? '—'} delta="Successful health / block query"/>
+                <Metric label="LAST CHECK" value={chainData?.checkedAt ? new Date(chainData.checkedAt).toLocaleTimeString() : '—'} delta={chainLoading?'Refreshing…':'Server timestamp'}/>
+                <Metric label="DATA SOURCE" value="Public RPC" delta="No sponsor ranking"/>
               </div>
               <div className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h3>Network comparison explorer</h3>
-                    <p>
-                      Example layout for independently calculated chain metrics.
-                    </p>
-                  </div>
-                  <div className="search-field">
-                    <Search size={14} />
-                    <input
-                      value={searchTerm}
-                      onChange={e => setSearchTerm(e.target.value)}
-                      placeholder="Filter metrics"
-                    />
-                  </div>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>METRIC</th>
-                        <th>ETHEREUM</th>
-                        <th>SOLANA</th>
-                        <th>PROVENANCE</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        ['Daily active addresses', '—', '—', 'Not connected'],
-                        ['Transactions / day', '—', '—', 'Not connected'],
-                        ['Network fees', '—', '—', 'Not connected'],
-                        ['Protocol revenue', '—', '—', 'Not connected'],
-                        ['Total value locked', '—', '—', 'Not connected'],
-                      ]
-                        .filter(row =>
-                          row[0]
-                            .toLowerCase()
-                            .includes(searchTerm.toLowerCase())
-                        )
-                        .map(row => (
-                          <tr key={row[0]}>
-                            {row.map((cell, i) => (
-                              <td
-                                key={i}
-                                className={i === 0 ? 'table-primary' : ''}
-                              >
-                                {cell}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="table-foot">
-                  Metric definitions, query windows, exclusions and source
-                  timestamps will accompany every production observation.
-                </div>
-              </div>
-              <div className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h3>Data validation pipeline</h3>
-                    <p>
-                      How we will prevent third-party metrics from becoming
-                      unquestioned truth.
-                    </p>
-                  </div>
-                </div>
-                <div className="pipeline">
-                  <PipelineStep
-                    n="01"
-                    title="Collect"
-                    text="Raw RPC, explorer and provider observations"
-                  />
-                  <PipelineStep
-                    n="02"
-                    title="Normalize"
-                    text="Consistent units, time windows and entity definitions"
-                  />
-                  <PipelineStep
-                    n="03"
-                    title="Recalculate"
-                    text="Independent metric implementations"
-                  />
-                  <PipelineStep
-                    n="04"
-                    title="Reconcile"
-                    text="Source comparison, anomalies and confidence"
-                  />
-                </div>
+                <div className="panel-heading"><div><h3>Multi-chain network monitor</h3><p>Current block height or slot and chain ID where applicable.</p></div><button className="secondary-button" onClick={()=>{setChainLoading(true);fetch('/api/chain-status').then(r=>r.json()).then(d=>{if(!d.networks)throw new Error(d.error||'RPC request failed');setChainData(d);setChainError('');}).catch(e=>setChainError(e.message)).finally(()=>setChainLoading(false));}}>{chainLoading?'Checking…':'Refresh networks'}</button></div>
+                <div className="table-wrap"><table><thead><tr><th>NETWORK</th><th>STATUS</th><th>CHAIN ID</th><th>BLOCK / SLOT</th><th>CHECKED</th></tr></thead><tbody>{(chainData?.networks||[]).filter((n:any)=>n.name.toLowerCase().includes(searchTerm.toLowerCase())).map((n:any)=><tr key={n.key}><td className="table-primary">{n.name}</td><td><span className={n.status==='healthy'?'status-good':'status-warn'}>{n.status}</span></td><td>{n.chainId??'—'}</td><td>{n.blockNumber??n.slot??'—'}</td><td>{n.checkedAt?new Date(n.checkedAt).toLocaleTimeString():'—'}</td></tr>)}</tbody></table></div>
+                <div className="table-foot">Endpoints: PublicNode for EVM networks and Solana public mainnet RPC. Block heights are point-in-time observations, not TPS, decentralization or security metrics.</div>
               </div>
             </div>
           )}

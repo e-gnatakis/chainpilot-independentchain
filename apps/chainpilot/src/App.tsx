@@ -163,7 +163,6 @@ function App() {
   const [architectError, setArchitectError] = useState('');
   const [copied, setCopied] = useState(false);
   const [checks, setChecks] = useState([true, true, false, false]);
-  const [searchTerm] = useState('');
   const [creditBalance, setCreditBalance] = useState(250);
   const [creditSpent, setCreditSpent] = useState(0);
   const [paymentEvents, setPaymentEvents] = useState([{ id: 'CP-0001', label: 'Demo account funded', amount: 250, status: 'SIMULATED', time: 'Initial setup' }]);
@@ -1074,7 +1073,7 @@ function App() {
               </div>
               <div className="panel">
                 <div className="panel-heading"><div><h3>Multi-chain network monitor</h3><p>Current block height or slot and chain ID where applicable.</p></div><button className="secondary-button" onClick={()=>{setChainLoading(true);fetch('/api/chain-status').then(r=>r.json()).then(d=>{if(!d.networks)throw new Error(d.error||'RPC request failed');setChainData(d);setChainError('');}).catch(e=>setChainError(e.message)).finally(()=>setChainLoading(false));}}>{chainLoading?'Checking…':'Refresh networks'}</button></div>
-                <div className="table-wrap"><table><thead><tr><th>NETWORK</th><th>STATUS</th><th>CHAIN ID</th><th>BLOCK / SLOT</th><th>CHECKED</th></tr></thead><tbody>{(chainData?.networks||[]).filter((n:any)=>n.name.toLowerCase().includes(searchTerm.toLowerCase())).map((n:any)=><tr key={n.key}><td className="table-primary">{n.name}</td><td><span className={n.status==='healthy'?'status-good':'status-warn'}>{n.status}</span></td><td>{n.chainId??'—'}</td><td>{n.blockNumber??n.slot??'—'}</td><td>{n.checkedAt?new Date(n.checkedAt).toLocaleTimeString():'—'}</td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table><thead><tr><th>NETWORK</th><th>STATUS</th><th>CHAIN ID</th><th>BLOCK / SLOT</th><th>CHECKED</th></tr></thead><tbody>{(chainData?.networks||[]).map((n:any)=><tr key={n.key}><td className="table-primary">{n.name}</td><td><span className={n.status==='healthy'?'status-good':'status-warn'}>{n.status}</span></td><td>{n.chainId??'—'}</td><td>{n.blockNumber??n.slot??'—'}</td><td>{n.checkedAt?new Date(n.checkedAt).toLocaleTimeString():'—'}</td></tr>)}</tbody></table></div>
                 <div className="table-foot">Endpoints: PublicNode for EVM networks and Solana public mainnet RPC. Block heights are point-in-time observations, not TPS, decentralization or security metrics.</div>
               </div>
             </div>

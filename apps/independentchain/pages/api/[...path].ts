@@ -43,6 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return send(res, 200, { status: health === 'ok' ? 'healthy' : 'unavailable', currentSlot: slot, epoch: epoch.epoch, slotIndex: epoch.slotIndex, slotsInEpoch: epoch.slotsInEpoch, epochProgress: epoch.slotsInEpoch ? epoch.slotIndex / epoch.slotsInEpoch * 100 : null, sampleTps: sample?.samplePeriodSecs ? sample.numTransactions / sample.samplePeriodSecs : null, samplePeriodSeconds: sample?.samplePeriodSecs ?? null, sampledTransactions: sample?.numTransactions ?? null, validatorMetrics: { status: Array.isArray(votes?.current) ? 'available' : 'unavailable', currentVoteAccounts: votes?.current?.length ?? null, delinquentVoteAccounts: votes?.delinquent?.length ?? null, currentActivatedStakeSol: total === null ? null : total/1e9, top10StakeSharePct: top10 }, updatedAt: new Date().toISOString(), source: 'Solana public mainnet-beta RPC', caveat: 'TPS is a bounded recent performance sample, not a continuous real-time rate. Vote-account counts are not counts of independent validator operators.' });
     }
     if (route === '/solana/history') {
+      if (!KEY) return send(res,200,{status:'not_configured',points:[],totalObservations:0,windowHours:24,notice:'Supabase server key is not configured.'});
       const hours = [1,24,168].includes(Number(q.hours)) ? Number(q.hours) : 24;
       const history = await supabase('/rest/v1/rpc/get_solana_network_history', { p_hours: hours, p_limit: 240 });
       return send(res, 200, { status: 'available', ...(history as object), windowHours: hours });
@@ -66,6 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return send(res,200,{protocols,chain:chain||'all',count:protocols.length,source:'DeFiLlama public API',sourceUrl:'https://api.llama.fi/protocols',sampledAt:new Date().toISOString(),methodology:'Provider-reported TVL and protocol metadata. Coverage, inclusion and TVL methodology are defined by DeFiLlama. TVL is not revenue, liquidity available for withdrawal, or proof of protocol safety.'});
     }
     if (route === '/research/tvl') {
+      if (!KEY) return send(res,200,{status:'not_configured',observations:[],sampledAt:new Date().toISOString(),methodology:'Existing Supabase TVL observations are preserved but not exposed until the server-side Supabase key is configured.'});
       const rows = await supabase('/rest/v1/defi_tvl_observations?select=network,observed_at,tvl_usd,metric_key,source_url&order=observed_at.desc&limit=200');
       return send(res,200,{observations:rows,source:'Existing IndependentChain Supabase ingestion',sampledAt:new Date().toISOString(),methodology:'Historical observations as stored by configured upstream providers; not independently audited TVL.'});
     }

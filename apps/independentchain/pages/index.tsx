@@ -23,6 +23,40 @@ function Panel({ title, subtitle, children }: any) {
 function Metric({ label, value, note }: any) {
   return <div className="metric"><span>{label}</span><strong>{value ?? '—'}</strong><small>{note}</small></div>;
 }
+function SlotHistoryChart({ points }: { points: any[] }) {
+  const observations = (points || [])
+    .filter((point: any) => Number.isFinite(Number(point.currentSlot)) && point.observedAt)
+    .sort((a: any, b: any) => new Date(a.observedAt).getTime() - new Date(b.observedAt).getTime())
+    .slice(-80);
+  if (observations.length < 2) {
+    return <p className="muted">At least two stored observations are needed before a history line can be shown.</p>;
+  }
+  const slots = observations.map((point: any) => Number(point.currentSlot));
+  const minSlot = Math.min(...slots);
+  const maxSlot = Math.max(...slots);
+  const range = Math.max(1, maxSlot - minSlot);
+  const coordinates = slots.map((slot: number, index: number) => ({
+    x: 34 + (index / Math.max(1, slots.length - 1)) * 692,
+    y: 126 - ((slot - minSlot) / range) * 92
+  }));
+  const line = coordinates.map((point: any) => point.x.toFixed(1) + ',' + point.y.toFixed(1)).join(' ');
+  const firstTime = new Date(observations[0].observedAt);
+  const lastTime = new Date(observations[observations.length - 1].observedAt);
+  return <div className="slot-chart">
+    <div className="slot-chart-head"><span>CONFIRMED SLOT · STORED OBSERVATIONS</span><strong>{fmt(maxSlot - minSlot, 0)} slot span</strong></div>
+    <svg viewBox="0 0 760 158" role="img" aria-label="Confirmed Solana slot observations over time">
+      <line x1="34" y1="24" x2="726" y2="24" className="slot-chart-grid"/>
+      <line x1="34" y1="70" x2="726" y2="70" className="slot-chart-grid"/>
+      <line x1="34" y1="126" x2="726" y2="126" className="slot-chart-grid"/>
+      <polyline points={line} className="slot-chart-line"/>
+      {coordinates.filter((point: any, index: number) => index === 0 || index === coordinates.length - 1).map((point: any, index: number) => <circle key={index} cx={point.x} cy={point.y} r="4" className="slot-chart-point"/>)}
+    </svg>
+    <div className="slot-chart-axis"><span>{firstTime.toLocaleString()}</span><span>{lastTime.toLocaleString()}</span></div>
+    <div className="slot-chart-range"><span>Min {fmt(minSlot, 0)}</span><span>Max {fmt(maxSlot, 0)}</span><span>{observations.length} points plotted</span></div>
+    <p className="muted">Only stored observations are plotted. The connecting line is a visual guide; missing intervals are not reconstructed or interpolated.</p>
+  </div>;
+}
+
 function JsonRows({ rows }: { rows: any[] }) {
   if (!rows?.length) return <p className="muted">No records returned by this query.</p>;
   return <div className="rows">{rows.map((row, i) => <div className="data-row" key={i}><code>{row.signature || row.address || row.mint || row.pubkey || 'Record ' + (i + 1)}</code><span>{row.err ? 'Failed' : row.blockTime ? new Date(row.blockTime * 1000).toLocaleString() : row.amount ? row.amount : 'Observed'}</span></div>)}</div>;
@@ -149,6 +183,7 @@ export default function Home() {
             <div className="metric-grid compact"><Metric label="CURRENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.currentVoteAccounts, 0)} note="Current set"/><Metric label="DELINQUENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.delinquentVoteAccounts, 0)} note="Delinquent set"/><Metric label="ACTIVATED STAKE" value={network?.validatorMetrics?.currentActivatedStakeSol == null ? '—' : fmt(network.validatorMetrics.currentActivatedStakeSol, 0) + ' SOL'} note="Current vote-account stake"/><Metric label="TOP 10 SHARE" value={network?.validatorMetrics?.top10StakeSharePct == null ? '—' : fmt(network.validatorMetrics.top10StakeSharePct, 1) + '%'} note="Share of current-set stake"/></div>
           </Panel>
           <Panel title="Stored slot observations" subtitle={fmt(history?.totalObservations, 0) + ' actual records · last 24 hours · no interpolation'}>
+            <SlotHistoryChart points={history?.points || []}/>
             <div className="history-list">{(history?.points || []).slice(-12).reverse().map((p: any, i: number) => <div className="data-row" key={i}><span>{new Date(p.observedAt).toLocaleString()}</span><strong>Slot {fmt(p.currentSlot, 0)}</strong><span>Epoch {fmt(p.epoch, 0)}</span></div>)}</div>
             {(!history?.points?.length) && <p className="muted">No stored observations in this window yet.</p>}
           </Panel>

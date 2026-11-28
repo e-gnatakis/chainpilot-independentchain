@@ -33,6 +33,25 @@
     "expected": "The Solidity starter is visible and the copy action gives a copied confirmation when clipboard access is available."
   },
   {
+    "name": "Edit, export and locally scan Solidity source",
+    "viewport": "desktop",
+    "covers": [
+      "editable Solidity source",
+      "download contract file",
+      "local heuristic scanner",
+      "code workspace actions"
+    ],
+    "description": "Verifies the builder lets a user edit the starter source, download it as a Solidity file and hand the same edited source to the local pattern scanner.",
+    "steps": [
+      "Open Multi-chain Builder",
+      "Edit the BenchmarkToken Solidity source",
+      "Download the .sol file",
+      "Select Run pattern checks",
+      "Inspect the Security & Verification scanner output"
+    ],
+    "expected": "The editor retains user changes, the downloaded file contains the edited source, and the scanner analyzes that same source while clearly labelling results as heuristic checks rather than an audit."
+  },
+  {
     "name": "Track verification gates on mobile",
     "viewport": "mobile",
     "covers": [

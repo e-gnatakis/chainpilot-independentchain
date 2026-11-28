@@ -1687,3 +1687,10 @@ body{background:#111416;color:#e9e5dc}
 .empty-output h4{color:#e8e4da}
 .data-warning{background:#1e2824;border-color:#3d5147}
 @media(max-width:720px){.sidebar{background:#171a1c}}
+
+
+.code-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.contract-editor{display:block;width:100%;min-height:520px;resize:vertical;border:0;border-top:1px solid #303b39;outline:none;background:#111719;color:#d8e2d9;padding:18px;font:12px/1.65 'DM Mono',monospace;tab-size:4;white-space:pre;overflow:auto}
+.contract-editor:focus{box-shadow:inset 0 0 0 1px #bd8951}
+.code-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;color:#929d94;font:9px 'DM Mono',monospace;border-top:1px solid #303b39}
+@media(max-width:720px){.code-actions{width:100%}.code-actions .secondary-button{flex:1}.contract-editor{min-height:400px;font-size:11px}}

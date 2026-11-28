@@ -34,48 +34,59 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
       res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-      const [globalResponse, tickersResponse] = await Promise.all([
-        fetch('https://api.coinpaprika.com/v1/global', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
-        fetch('https://api.coinpaprika.com/v1/tickers?quotes=USD', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
+      const apiKey = process.env.COINMARKETCAP_API_KEY;
+      const accessMode = apiKey ? 'authenticated-basic' : 'keyless-evaluation';
+      if (!apiKey && process.env.VERCEL_ENV === 'production') {
+        return send(res,503,{error:'Configure COINMARKETCAP_API_KEY using the free Basic API plan before enabling the market feed in production.'});
+      }
+      const base = apiKey ? 'https://pro-api.coinmarketcap.com' : 'https://pro-api.coinmarketcap.com/public-api';
+      const headers: Record<string,string> = { accept: 'application/json' };
+      if (apiKey) headers['X-CMC_PRO_API_KEY'] = apiKey;
+      const [globalResponse, listingsResponse] = await Promise.all([
+        fetch(base + '/v1/global-metrics/quotes/latest?convert=USD', { headers, signal: AbortSignal.timeout(20000) }),
+        fetch(base + '/v3/cryptocurrency/listings/latest?start=1&limit=50&convert=USD', { headers, signal: AbortSignal.timeout(20000) }),
       ]);
-      if (!globalResponse.ok) throw new Error('CoinPaprika global endpoint returned HTTP ' + globalResponse.status);
-      if (!tickersResponse.ok) throw new Error('CoinPaprika tickers endpoint returned HTTP ' + tickersResponse.status);
-      const globalData = await globalResponse.json() as any;
-      const allTickers = await tickersResponse.json() as any[];
-      if (!Array.isArray(allTickers)) throw new Error('CoinPaprika returned an unexpected ticker response.');
-      const assets = allTickers
-        .filter((ticker:any) => Number.isFinite(Number(ticker.rank)) && Number(ticker.rank) > 0 && ticker.quotes?.USD)
-        .sort((a:any,b:any) => Number(a.rank) - Number(b.rank))
-        .slice(0,50)
-        .map((ticker:any) => {
-          const quote = ticker.quotes.USD;
-          return {
-            id: ticker.id,
-            rank: Number(ticker.rank),
-            name: ticker.name,
-            symbol: ticker.symbol,
-            priceUsd: quote.price != null && Number.isFinite(Number(quote.price)) ? Number(quote.price) : null,
-            marketCapUsd: quote.market_cap != null && Number.isFinite(Number(quote.market_cap)) ? Number(quote.market_cap) : null,
-            volume24hUsd: quote.volume_24h != null && Number.isFinite(Number(quote.volume_24h)) ? Number(quote.volume_24h) : null,
-            change24hPct: quote.percent_change_24h != null && Number.isFinite(Number(quote.percent_change_24h)) ? Number(quote.percent_change_24h) : null,
-            change7dPct: quote.percent_change_7d != null && Number.isFinite(Number(quote.percent_change_7d)) ? Number(quote.percent_change_7d) : null,
-            lastUpdated: ticker.last_updated || null,
-          };
-        });
+      if (!globalResponse.ok) throw new Error('CoinMarketCap global metrics endpoint returned HTTP ' + globalResponse.status);
+      if (!listingsResponse.ok) throw new Error('CoinMarketCap listings endpoint returned HTTP ' + listingsResponse.status);
+      const globalPayload = await globalResponse.json() as any;
+      const listingsPayload = await listingsResponse.json() as any;
+      if (globalPayload?.status?.error_code && Number(globalPayload.status.error_code) !== 0) throw new Error(globalPayload.status.error_message || 'CoinMarketCap global metrics request failed.');
+      if (listingsPayload?.status?.error_code && Number(listingsPayload.status.error_code) !== 0) throw new Error(listingsPayload.status.error_message || 'CoinMarketCap listings request failed.');
+      const globalData = globalPayload?.data || {};
+      const listings = listingsPayload?.data;
+      if (!Array.isArray(listings)) throw new Error('CoinMarketCap returned an unexpected listings response.');
+      const assets = listings.map((asset:any) => {
+        const quote = asset.quote?.USD || {};
+        return {
+          id: String(asset.id),
+          rank: Number(asset.cmc_rank),
+          name: asset.name,
+          symbol: asset.symbol,
+          priceUsd: quote.price ?? null,
+          marketCapUsd: quote.market_cap ?? null,
+          volume24hUsd: quote.volume_24h ?? null,
+          change24hPct: quote.percent_change_24h ?? null,
+          change7dPct: quote.percent_change_7d ?? null,
+          lastUpdated: quote.last_updated || asset.last_updated || null,
+        };
+      });
+      const globalQuote = globalData.quote?.USD || {};
       return send(res,200,{
         assets,
         global: {
-          marketCapUsd: globalData.market_cap_usd ?? null,
-          volume24hUsd: globalData.volume_24h_usd ?? null,
-          bitcoinDominancePct: globalData.bitcoin_dominance_percentage ?? null,
-          cryptocurrencies: globalData.cryptocurrencies_number ?? null,
-          marketCapChange24hPct: globalData.market_cap_change_24h ?? null,
+          marketCapUsd: globalQuote.total_market_cap ?? null,
+          volume24hUsd: globalQuote.total_volume_24h ?? null,
+          bitcoinDominancePct: globalData.btc_dominance ?? null,
+          cryptocurrencies: globalData.active_cryptocurrencies ?? null,
+          marketCapChange24hPct: globalQuote.total_market_cap_yesterday_percentage_change ?? null,
         },
-        source: 'CoinPaprika public API',
-        sourceUrl: 'https://api.coinpaprika.com/',
+        source: 'CoinMarketCap API',
+        sourceUrl: 'https://coinmarketcap.com/api/',
+        accessMode,
+        productionReady: Boolean(apiKey),
         sampledAt: new Date().toISOString(),
-        providerUpdatedAt: globalData.last_updated || null,
-        methodology: 'Provider-reported market data. Top 50 assets by provider rank; USD prices, market capitalizations, reported 24-hour volume and percentage changes. Coverage and methodology are controlled by CoinPaprika. These figures are not independently verified and are not investment advice.',
+        providerUpdatedAt: globalData.last_updated || globalQuote.last_updated || null,
+        methodology: 'Provider-reported CoinMarketCap market rankings and aggregated USD quotes. Top 50 by provider market-cap rank. This is a third-party source snapshot, not IndependentChain editorial ranking or independently verified market data. CoinMarketCap attribution is required; the free Basic licence is limited to one product and up to 100,000 users and does not permit standalone data redistribution.',
       });
     }
     if (route === '/solana/network') {

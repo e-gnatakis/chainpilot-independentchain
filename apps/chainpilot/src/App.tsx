@@ -159,6 +159,7 @@ function App() {
   const [targetChain, setTargetChain] = useState('Base Sepolia');
   const [experience, setExperience] = useState('Intermediate');
   const [architecture, setArchitecture] = useState('');
+  const [architectureMode, setArchitectureMode] = useState('');
   const [architectBusy, setArchitectBusy] = useState(false);
   const [architectError, setArchitectError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -254,12 +255,14 @@ function App() {
     setArchitectBusy(true);
     setArchitectError('');
     setArchitecture('');
+    setArchitectureMode('');
     try {
       const response = await api.post('/api/architect', {
         idea: projectIdea,
         chain: targetChain,
         experience,
       });
+      setArchitectureMode(response.data.mode || 'unknown');
       setArchitecture(
         response.data.result ||
           'No architecture was returned. Please try again.'
@@ -641,7 +644,7 @@ function App() {
                     </p>
                   </div>
                   <span className="ai-pill">
-                    <Sparkles size={13} /> AI
+                    <Sparkles size={13} /> {architectureMode === 'ai' ? 'AI GENERATED' : architectureMode === 'offline-template' ? 'OFFLINE TEMPLATE' : 'ARCHITECT'}
                   </span>
                 </div>
                 <form

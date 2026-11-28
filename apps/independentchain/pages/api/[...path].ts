@@ -56,7 +56,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const listings = listingsPayload?.data;
       if (!Array.isArray(listings)) throw new Error('CoinMarketCap returned an unexpected listings response.');
       const assets = listings.map((asset:any) => {
-        const quote = asset.quote?.USD || {};
+        // CoinMarketCap v3 returns quote as an array of currency quote objects,
+        // unlike v1/v2 which return an object keyed by currency (quote.USD).
+        const rawQuotes = asset.quote;
+        const quote = Array.isArray(rawQuotes)
+          ? (rawQuotes.find((item:any) => item?.symbol === 'USD') || {})
+          : (rawQuotes?.USD || {});
         return {
           id: String(asset.id),
           rank: Number(asset.cmc_rank),

@@ -32,6 +32,52 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const q = req.query;
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
+    if (route === '/market/overview') {
+      const [globalResponse, tickersResponse] = await Promise.all([
+        fetch('https://api.coinpaprika.com/v1/global', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
+        fetch('https://api.coinpaprika.com/v1/tickers?quotes=USD', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
+      ]);
+      if (!globalResponse.ok) throw new Error('CoinPaprika global endpoint returned HTTP ' + globalResponse.status);
+      if (!tickersResponse.ok) throw new Error('CoinPaprika tickers endpoint returned HTTP ' + tickersResponse.status);
+      const globalData = await globalResponse.json() as any;
+      const allTickers = await tickersResponse.json() as any[];
+      if (!Array.isArray(allTickers)) throw new Error('CoinPaprika returned an unexpected ticker response.');
+      const assets = allTickers
+        .filter((ticker:any) => Number.isFinite(Number(ticker.rank)) && Number(ticker.rank) > 0 && ticker.quotes?.USD)
+        .sort((a:any,b:any) => Number(a.rank) - Number(b.rank))
+        .slice(0,50)
+        .map((ticker:any) => {
+          const quote = ticker.quotes.USD;
+          return {
+            id: ticker.id,
+            rank: Number(ticker.rank),
+            name: ticker.name,
+            symbol: ticker.symbol,
+            priceUsd: Number.isFinite(Number(quote.price)) ? Number(quote.price) : null,
+            marketCapUsd: Number.isFinite(Number(quote.market_cap)) ? Number(quote.market_cap) : null,
+            volume24hUsd: Number.isFinite(Number(quote.volume_24h)) ? Number(quote.volume_24h) : null,
+            change24hPct: Number.isFinite(Number(quote.percent_change_24h)) ? Number(quote.percent_change_24h) : null,
+            change7dPct: Number.isFinite(Number(quote.percent_change_7d)) ? Number(quote.percent_change_7d) : null,
+            circulatingSupply: Number.isFinite(Number(ticker.circulating_supply)) ? Number(ticker.circulating_supply) : null,
+            lastUpdated: ticker.last_updated || null,
+          };
+        });
+      return send(res,200,{
+        assets,
+        global: {
+          marketCapUsd: globalData.market_cap_usd ?? null,
+          volume24hUsd: globalData.volume_24h_usd ?? null,
+          bitcoinDominancePct: globalData.bitcoin_dominance_percentage ?? null,
+          cryptocurrencies: globalData.cryptocurrencies_number ?? null,
+          marketCapChange24hPct: globalData.market_cap_change_24h ?? null,
+        },
+        source: 'CoinPaprika public API',
+        sourceUrl: 'https://api.coinpaprika.com/',
+        sampledAt: new Date().toISOString(),
+        providerUpdatedAt: globalData.last_updated || null,
+        methodology: 'Provider-reported market data. Top 50 assets by provider rank; USD prices, market capitalizations, reported 24-hour volume and percentage changes. Coverage and methodology are controlled by CoinPaprika. These figures are not independently verified and are not investment advice.',
+      });
+    }
     if (route === '/solana/network') {
       const [health, slot, epochInfo, samples, votes] = await Promise.all([rpc('getHealth'), rpc('getSlot', [{ commitment: 'confirmed' }]), rpc('getEpochInfo', [{ commitment: 'confirmed' }]), rpc('getRecentPerformanceSamples', [1]), rpc('getVoteAccounts', [{ commitment: 'confirmed' }]).catch(() => null)]);
       const sample = Array.isArray(samples) ? samples[0] : null;

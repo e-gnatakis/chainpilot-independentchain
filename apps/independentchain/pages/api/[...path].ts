@@ -64,6 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           : (rawQuotes?.USD || {});
         return {
           id: String(asset.id),
+          logoUrl: `https://s2.coinmarketcap.com/static/img/coins/64x64/${encodeURIComponent(String(asset.id))}.png`,
           rank: Number(asset.cmc_rank),
           name: asset.name,
           symbol: asset.symbol,

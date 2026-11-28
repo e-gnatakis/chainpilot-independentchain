@@ -31,3 +31,8 @@
 .market-footnote{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;color:#71868d;font-size:9px}
 .market-global .metric strong{font-size:19px}
 @media(max-width:720px){.market-toolbar{align-items:stretch;flex-direction:column}.market-toolbar select{width:100%}.market-search{max-width:none}.market-footnote{flex-direction:column}}
+
+
+.market-preview-note{padding:12px 14px;margin:0 0 16px;border:1px solid #735b34;border-radius:8px;background:#282116;color:#dfc28f;font-size:11px;line-height:1.6}
+.market-preview-note strong{color:#f0d7a8}
+.market-footnote a{color:#8ed8b7;text-decoration:underline;text-underline-offset:2px}

@@ -11,10 +11,6 @@ const supportedEnvironments = new Set([
 
 function offlineBlueprint(idea:string, chain:string, experience:string) {
   const isLocal = chain === 'Local EVM (Anvil)';
-  const isEvm = chain !== 'Solana Devnet';
-  const testing = isLocal
-    ? 'Run unit, fuzz and invariant tests against a local Anvil chain. Keep fork tests read-only until their scope is reviewed.'
-    : 'Build and test locally first, then deploy only to the selected testnet. Verify chain ID and explorer links before any wallet interaction.';
   return [
     'OFFLINE STARTER BLUEPRINT — TEMPLATE OUTPUT, NOT AI-GENERATED',
     'This result was produced locally because OPENAI_API_KEY is not configured. It is a structured starting point, not a validated architecture or security review.',

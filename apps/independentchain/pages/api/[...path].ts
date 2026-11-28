@@ -33,7 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
-      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200');
       const apiKey = process.env.COINMARKETCAP_API_KEY;
       const accessMode = apiKey ? 'authenticated-basic' : 'keyless-evaluation';
       if (!apiKey && process.env.VERCEL_ENV === 'production') {

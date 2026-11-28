@@ -111,5 +111,25 @@
       "Confirm the page states that no compilation, RPC connection or transaction is performed by ChainPilot"
     ],
     "expected": "The workbench displays copyable commands, a test template and optional fork instructions; it does not claim to have run tests or connect to a wallet."
+  },
+  {
+    "name": "Generate an offline architecture blueprint without an AI key",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "project architect form",
+      "offline architecture fallback",
+      "transparent non-AI disclosure",
+      "input validation"
+    ],
+    "description": "Verifies the architect returns a clearly labelled deterministic starter blueprint when no model provider key is configured.",
+    "steps": [
+      "Open Project Architect",
+      "Enter a product description of at least 12 characters",
+      "Select a supported target environment",
+      "Submit with OPENAI_API_KEY absent",
+      "Inspect the result disclosure"
+    ],
+    "expected": "A structured blueprint appears with an explicit OFFLINE STARTER BLUEPRINT notice and provider metadata identifying a local deterministic template; no AI-generated claim or provider charge is made."
   }
 ]

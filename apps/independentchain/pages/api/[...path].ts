@@ -33,6 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
+      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
       const [globalResponse, tickersResponse] = await Promise.all([
         fetch('https://api.coinpaprika.com/v1/global', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
         fetch('https://api.coinpaprika.com/v1/tickers?quotes=USD', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }),
@@ -53,12 +54,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             rank: Number(ticker.rank),
             name: ticker.name,
             symbol: ticker.symbol,
-            priceUsd: Number.isFinite(Number(quote.price)) ? Number(quote.price) : null,
-            marketCapUsd: Number.isFinite(Number(quote.market_cap)) ? Number(quote.market_cap) : null,
-            volume24hUsd: Number.isFinite(Number(quote.volume_24h)) ? Number(quote.volume_24h) : null,
-            change24hPct: Number.isFinite(Number(quote.percent_change_24h)) ? Number(quote.percent_change_24h) : null,
-            change7dPct: Number.isFinite(Number(quote.percent_change_7d)) ? Number(quote.percent_change_7d) : null,
-            circulatingSupply: Number.isFinite(Number(ticker.circulating_supply)) ? Number(ticker.circulating_supply) : null,
+            priceUsd: quote.price != null && Number.isFinite(Number(quote.price)) ? Number(quote.price) : null,
+            marketCapUsd: quote.market_cap != null && Number.isFinite(Number(quote.market_cap)) ? Number(quote.market_cap) : null,
+            volume24hUsd: quote.volume_24h != null && Number.isFinite(Number(quote.volume_24h)) ? Number(quote.volume_24h) : null,
+            change24hPct: quote.percent_change_24h != null && Number.isFinite(Number(quote.percent_change_24h)) ? Number(quote.percent_change_24h) : null,
+            change7dPct: quote.percent_change_7d != null && Number.isFinite(Number(quote.percent_change_7d)) ? Number(quote.percent_change_7d) : null,
             lastUpdated: ticker.last_updated || null,
           };
         });

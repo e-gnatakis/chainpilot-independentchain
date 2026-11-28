@@ -36,3 +36,18 @@
 .market-preview-note{padding:12px 14px;margin:0 0 16px;border:1px solid #735b34;border-radius:8px;background:#282116;color:#dfc28f;font-size:11px;line-height:1.6}
 .market-preview-note strong{color:#f0d7a8}
 .market-footnote a{color:#8ed8b7;text-decoration:underline;text-underline-offset:2px}
+
+
+/* Network observatory: chart only stored observations, never synthetic history. */
+.slot-chart{border:1px solid #20343c;background:#0a1419;border-radius:10px;padding:14px 14px 10px;margin:0 0 16px}
+.slot-chart-head,.slot-chart-axis,.slot-chart-range{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.slot-chart-head{font-size:9px;letter-spacing:1.1px;color:#82999b}
+.slot-chart-head strong{font-size:10px;letter-spacing:0;color:#9be0bd;font-variant-numeric:tabular-nums}
+.slot-chart svg{display:block;width:100%;height:auto;margin:8px 0 2px;overflow:visible}
+.slot-chart-grid{stroke:#24363d;stroke-width:1;stroke-dasharray:3 5}
+.slot-chart-line{fill:none;stroke:#77d6a8;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.slot-chart-point{fill:#0a1419;stroke:#9ae5bd;stroke-width:2}
+.slot-chart-axis{font-size:9px;color:#71868d}
+.slot-chart-range{font-size:9px;color:#8ca0a6;margin-top:8px}
+.slot-chart .muted{margin:10px 0 0;font-size:9px}
+@media(max-width:720px){.slot-chart{padding:10px}.slot-chart-axis{font-size:8px}}

@@ -10,7 +10,6 @@ const supportedEnvironments = new Set([
 ]);
 
 function offlineBlueprint(idea:string, chain:string, experience:string) {
-  const isLocal = chain === 'Local EVM (Anvil)';
   return [
     'OFFLINE STARTER BLUEPRINT — TEMPLATE OUTPUT, NOT AI-GENERATED',
     'This result was produced locally because OPENAI_API_KEY is not configured. It is a structured starting point, not a validated architecture or security review.',

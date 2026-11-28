@@ -280,12 +280,24 @@ function App() {
 
   async function copyContract() {
     try {
-      await navigator.clipboard.writeText(contractCode);
+      await navigator.clipboard.writeText(securitySource);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
     }
+  }
+
+  function downloadTextFile(filename: string, content: string) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function copyWorkbenchText(key: string, value: string) {
@@ -772,20 +784,32 @@ function App() {
                       <strong>BenchmarkToken.sol</strong>
                       <span className="code-muted">+ StakingBenchmark</span>
                     </div>
-                    <button className="secondary-button" onClick={copyContract}>
-                      <Copy size={14} />
-                      {copied ? 'Copied' : 'Copy source'}
-                    </button>
+                    <div className="code-actions">
+                      <button className="secondary-button" onClick={copyContract}>
+                        <Copy size={14} />
+                        {copied ? 'Copied' : 'Copy'}
+                      </button>
+                      <button className="secondary-button" onClick={() => downloadTextFile('BenchmarkToken.sol', securitySource)}>
+                        Download .sol
+                      </button>
+                      <button className="secondary-button" onClick={() => { setSecurityFindings(scanSolidity(securitySource)); openSection('Security & Verification'); }}>
+                        Run pattern checks
+                      </button>
+                    </div>
                   </div>
-                  <pre className="code-block">
-                    <code>{contractCode}</code>
-                  </pre>
+                  <textarea
+                    className="contract-editor"
+                    value={securitySource}
+                    onChange={e => setSecuritySource(e.target.value)}
+                    spellCheck={false}
+                    aria-label="Editable Solidity contract source"
+                  />
                   <div className="code-footer">
                     <span>
-                      <span className="status-dot amber" /> STARTER · NOT
+                      <span className="status-dot amber" /> EDITABLE STARTER · NOT
                       AUDITED
                     </span>
-                    <span>Solidity 0.8.24</span>
+                    <span>Solidity 0.8.24 · {securitySource.length.toLocaleString()} characters</span>
                   </div>
                 </div>
                 <div className="panel">

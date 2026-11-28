@@ -45,6 +45,15 @@ const nav: { name: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { name: 'Deployment & Operations', icon: Rocket, group: 'SHIP' },
   { name: 'Payments & Credits', icon: Wallet, group: 'WORKSPACE' }
 ];
+const evmTargets = [
+  { name: 'Base Sepolia', chainId: 84532, rpcEnv: 'BASE_SEPOLIA_RPC_URL' },
+  { name: 'Ethereum Sepolia', chainId: 11155111, rpcEnv: 'ETHEREUM_SEPOLIA_RPC_URL' },
+  { name: 'Arbitrum Sepolia', chainId: 421614, rpcEnv: 'ARBITRUM_SEPOLIA_RPC_URL' },
+  { name: 'Optimism Sepolia', chainId: 11155420, rpcEnv: 'OPTIMISM_SEPOLIA_RPC_URL' },
+  { name: 'BNB Smart Chain Testnet', chainId: 97, rpcEnv: 'BNB_TESTNET_RPC_URL' },
+  { name: 'Polygon Amoy', chainId: 80002, rpcEnv: 'POLYGON_AMOY_RPC_URL' },
+  { name: 'Local EVM (Anvil)', chainId: 31337, rpcEnv: 'LOCAL_EVM_RPC_URL' },
+];
 
 const contractCode = `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
@@ -157,6 +166,7 @@ function App() {
     'A non-custodial staking dApp with transparent rewards and on-chain accounting'
   );
   const [targetChain, setTargetChain] = useState('Base Sepolia');
+  const [builderNetwork, setBuilderNetwork] = useState('Base Sepolia');
   const [experience, setExperience] = useState('Intermediate');
   const [architecture, setArchitecture] = useState('');
   const [architectureMode, setArchitectureMode] = useState('');
@@ -324,6 +334,7 @@ function App() {
   }
 
   const title = active === 'Overview' ? 'Engineering workspace' : active;
+  const selectedBuilderNetwork = evmTargets.find(network => network.name === builderNetwork) || evmTargets[0];
 
   return (
     <div className="app-shell">
@@ -381,13 +392,12 @@ function App() {
           <div className="credits-card">
             <div className="credits-top">
               <Zap size={15} />
-              <span>AI workspace</span>
-              <span className="credits-tag">READY</span>
+              <span>Engineering workspace</span>
+              <span className="credits-tag">BETA</span>
             </div>
             <strong>Build with evidence</strong>
             <p>
-              Generate plans, inspect contracts and validate engineering
-              decisions.
+              Offline scaffolds and read-only chain checks are available. AI planning depends on provider configuration.
             </p>
           </div>
           <button
@@ -679,9 +689,12 @@ function App() {
                       >
                         <option>Base Sepolia</option>
                         <option>Ethereum Sepolia</option>
+                        <option>Arbitrum Sepolia</option>
+                        <option>Optimism Sepolia</option>
+                        <option>BNB Smart Chain Testnet</option>
+                        <option>Solana Devnet</option>
                         <option>Local EVM (Anvil)</option>
                         <option>Polygon Amoy</option>
-                        <option>Optimism Sepolia</option>
                       </select>
                     </div>
                     <div>
@@ -820,28 +833,35 @@ function App() {
                     </div>
                   </div>
                   <div className="config-list">
-                    <Config
-                      label="Execution environment"
-                      value="Local EVM / Anvil"
-                    />
-                    <Config label="Target testnet" value="Base Sepolia" />
-                    <Config
-                      label="Contract standard"
-                      value="ERC-20 compatible"
-                    />
+                    <label className="network-select-row">
+                      <span>Target EVM network</span>
+                      <select value={builderNetwork} onChange={event => setBuilderNetwork(event.target.value)}>
+                        {evmTargets.map(network => <option key={network.name} value={network.name}>{network.name}</option>)}
+                      </select>
+                    </label>
+                    <Config label="Execution environment" value={builderNetwork === 'Local EVM (Anvil)' ? 'Local EVM' : 'EVM testnet'} />
+                    <Config label="Chain ID" value={String(selectedBuilderNetwork.chainId)} />
+                    <Config label="RPC environment variable" value={selectedBuilderNetwork.rpcEnv} />
+                    <Config label="Contract standard" value="ERC-20 compatible" />
                     <Config label="Compiler target" value="Solidity 0.8.24" />
-                    <Config
-                      label="Deployment permission"
-                      value="Disabled by default"
-                    />
+                    <Config label="Deployment permission" value="Disabled by default" />
+                  </div>
+                  <div className="network-preflight">
+                    <div className="network-preflight-head">
+                      <span>RPC PREFLIGHT</span>
+                      <button className="secondary-button" onClick={() => copyWorkbenchText('builder-rpc', 'cast chain-id --rpc-url "$RPC_URL"')}>
+                        <Copy size={13} /> {copiedCommand === 'builder-rpc' ? 'Copied' : 'Copy check'}
+                      </button>
+                    </div>
+                    <code>cast chain-id --rpc-url "$RPC_URL"</code>
+                    <p>Expected chain ID: <strong>{selectedBuilderNetwork.chainId}</strong>. Set RPC_URL locally and confirm the result before using any deployment tooling.</p>
                   </div>
                   <div className="notice-box">
                     <ShieldCheck size={17} />
                     <p>
                       <strong>Safety boundary</strong>
                       <br />
-                      No mainnet deployment, private-key handling or wallet
-                      transaction is enabled in this prototype.
+                      This editor targets EVM networks only. Solana is monitored separately and needs a Rust/Anchor program workflow, not Solidity. No mainnet deployment, private-key handling or wallet transaction is enabled in this prototype.
                     </p>
                   </div>
                   <button

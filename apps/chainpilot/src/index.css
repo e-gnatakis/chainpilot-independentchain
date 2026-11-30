@@ -1628,3 +1628,82 @@ td.table-primary {
 .workbench-source { border: 1px solid #293952; border-radius: 9px; background: #080f1c; }
 .workbench-command code, .workbench-source code { font: inherit; }
 @media (max-width: 560px) { .command-top { align-items: flex-start; flex-direction: column; } .workbench-command pre, .workbench-source { font-size: 9px; } }
+
+
+/* ChainPilot workspace theme: graphite, warm copper and muted jade. */
+:root{color:#e9e5dc;background:#111416}
+body{background:#111416;color:#e9e5dc}
+.app-shell{background:radial-gradient(ellipse at 75% -18%,rgba(190,130,73,.12),transparent 42%),#111416}
+.sidebar{background:#171a1c;border-color:#2d3233}
+.brand-mark{background:linear-gradient(145deg,#d9a365,#a9683e);box-shadow:0 7px 22px #b87d4933;color:#171512}
+.brand-name{color:#f2eee5}
+.brand-sub,.nav-label{color:#858d89}
+.workspace-switch{background:#202426;border-color:#343b3b}
+.workspace-avatar,.profile-avatar{background:#3a3027;color:#e6b57d}
+.workspace-copy strong,.profile-row strong{color:#e8e4da}
+.main-area{background:#111416}
+.topbar{background:#15191a;border-color:#2c3232}
+.breadcrumb{color:#aab1aa}
+.breadcrumb strong{color:#f0ece3}
+.environment-pill{background:#202625;border-color:#35433e;color:#a8c9b4}
+.nav-item{color:#a7afaa}
+.nav-item:hover{background:#222729;color:#e9e5dc}
+.nav-item.active{background:#2b2924;color:#e9bd86;border-left:2px solid #d59a5e}
+.credits-card{background:#24221e;border-color:#51402e}
+.credits-top,.credits-tag{color:#e0b17a}
+.credits-card strong{color:#f0e9dd}
+.credits-card p{color:#a9aaa0}
+.page-heading h1,.section-head h3,.panel-heading h3{color:#eee9df}
+.page-description,.section-head p{color:#a1aaa5}
+.panel,.metric-card,.output-panel,.form-panel{background:#1a1e20;border-color:#303738;box-shadow:0 8px 26px #00000014}
+.metric-label,.metric-delta{color:#a0aaa4}
+.metric-value{color:#f0ece3}
+.primary-button,.banner-button{background:#d39a5d;border-color:#d39a5d;color:#171512}
+.primary-button:hover,.banner-button:hover{background:#e0ad72}
+.secondary-button{background:#252b2b;border-color:#414a47;color:#d7ded6}
+.secondary-button:hover{background:#303838}
+.welcome-banner{background:linear-gradient(115deg,#29251f,#1d2825);border-color:#514330}
+.welcome-copy h2{color:#f0e9dc}
+.welcome-copy h2 span{color:#d9a66c}
+.banner-kicker,.eyebrow{color:#d9ad7d}
+.orbit{border-color:#6e573c}
+.orbit-core{background:#3a3026;border-color:#94704b;color:#e5b47c}
+.orbit-node{background:#242a28;border-color:#5a665d;color:#b5c9b9}
+.code-toolbar,.workbench-command,.workbench-source,.code-block{background:#111719;border-color:#303b39;color:#d8e2d9}
+.code-toolbar strong,.command-top{color:#d8ded5}
+.architect-form textarea,.architect-form select{background:#111719;border-color:#394441;color:#e9e5dc}
+.architect-form textarea:focus,.architect-form select:focus{border-color:#c9955d;box-shadow:0 0 0 2px #c9955d22}
+.ai-pill,.output-state{background:#29251f;border-color:#6a5136;color:#e4b77f}
+.principle-panel{background:linear-gradient(140deg,#252c28,#1c2221);border-color:#3e5148}
+.principle-icon{background:#303b34;border-color:#526c5b;color:#b8d2bd}
+.principle-panel p{color:#b4beb4}
+.status-chip{background:#1d3027;border-color:#42654f;color:#9bd0a7}
+.status-chip.in-progress{background:#33291e;border-color:#725536;color:#e7bc83}
+.progress-track{background:#343a36}
+.progress-track span{background:linear-gradient(90deg,#bd8951,#8fbd9d)}
+.footer{border-color:#303738;color:#7f8984}
+.error-message{background:#351f1d;border-color:#78443b;color:#f0a99b}
+.empty-output{color:#aab4ac}
+.empty-output h4{color:#e8e4da}
+.data-warning{background:#1e2824;border-color:#3d5147}
+@media(max-width:720px){.sidebar{background:#171a1c}}
+
+
+.code-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.contract-editor{display:block;width:100%;min-height:520px;resize:vertical;border:0;border-top:1px solid #303b39;outline:none;background:#111719;color:#d8e2d9;padding:18px;font:12px/1.65 'DM Mono',monospace;tab-size:4;white-space:pre;overflow:auto}
+.contract-editor:focus{box-shadow:inset 0 0 0 1px #bd8951}
+.code-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;color:#929d94;font:9px 'DM Mono',monospace;border-top:1px solid #303b39}
+@media(max-width:720px){.code-actions{width:100%}.code-actions .secondary-button{flex:1}.contract-editor{min-height:400px;font-size:11px}}
+
+
+/* Multi-chain builder network selection and preflight evidence. */
+.network-select-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #303738;color:#aab4ac;font-size:11px}
+.network-select-row select{max-width:62%;min-width:0;padding:9px 10px;border:1px solid #414a47;border-radius:7px;background:#111719;color:#e9e5dc;font:inherit}
+.network-select-row select:focus{outline:2px solid #c9955d;outline-offset:1px}
+.network-preflight{border:1px solid #3b473f;background:#151d1a;border-radius:9px;padding:12px;margin:14px 0}
+.network-preflight-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.network-preflight-head>span{font-size:9px;letter-spacing:1.2px;color:#c9a477}
+.network-preflight>code{display:block;color:#a8d1b3;background:#101719;border:1px solid #303b39;border-radius:6px;padding:10px;font-size:11px;overflow-wrap:anywhere}
+.network-preflight p{font-size:10px;line-height:1.6;color:#9daaa1;margin:10px 0 0}
+.network-preflight p strong{color:#e8c18d}
+@media(max-width:720px){.network-select-row{align-items:flex-start;flex-direction:column}.network-select-row select{max-width:none;width:100%}}

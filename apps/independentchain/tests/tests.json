@@ -1,5 +1,25 @@
 [
   {
+    "name": "Load market overview and searchable asset rankings",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "global crypto market metrics",
+      "asset rankings",
+      "market search",
+      "source attribution",
+      "provider freshness disclosure"
+    ],
+    "description": "Loads the public preview market feed and verifies the CoinMarketCap-style market table clearly identifies its provider and preview-only access mode.",
+    "steps": [
+      "Open Market Overview",
+      "Wait for global metrics and top asset listings",
+      "Search for BTC or Bitcoin",
+      "Inspect the provider attribution, source update timestamp and preview access notice"
+    ],
+    "expected": "Global metrics and ranked assets are shown from the preview feed, search filters the table, and the UI clearly attributes CoinMarketCap while warning that production requires the authenticated Basic API key."
+  },
+  {
     "name": "Load live network observations",
     "sanity": true,
     "viewport": "desktop",

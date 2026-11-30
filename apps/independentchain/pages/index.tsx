@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink, AlertTriangle } from 'lucide-react';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
 
-type Tab = 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
+type Tab = 'markets' | 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
 const tabs: { id: Tab; label: string; icon: any }[] = [
+  { id: 'markets', label: 'Market Overview', icon: TrendingUp },
   { id: 'network', label: 'Network Observatory', icon: Activity },
   { id: 'dapps', label: 'dApp Intelligence', icon: Blocks },
   { id: 'tokens', label: 'Token & Wallet Research', icon: Wallet },
@@ -13,6 +14,8 @@ const tabs: { id: Tab; label: string; icon: any }[] = [
 ];
 const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
 const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
+const usd = (v: any, digits = 2) => v === null || v === undefined ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: digits }).format(v);
+const pct = (v: any) => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + fmt(v, 2) + '%';
 
 function Panel({ title, subtitle, children }: any) {
   return <section className="panel"><div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div></div>{children}</section>;
@@ -20,6 +23,40 @@ function Panel({ title, subtitle, children }: any) {
 function Metric({ label, value, note }: any) {
   return <div className="metric"><span>{label}</span><strong>{value ?? '—'}</strong><small>{note}</small></div>;
 }
+function SlotHistoryChart({ points }: { points: any[] }) {
+  const observations = (points || [])
+    .filter((point: any) => Number.isFinite(Number(point.currentSlot)) && point.observedAt)
+    .sort((a: any, b: any) => new Date(a.observedAt).getTime() - new Date(b.observedAt).getTime())
+    .slice(-80);
+  if (observations.length < 2) {
+    return <p className="muted">At least two stored observations are needed before a history line can be shown.</p>;
+  }
+  const slots = observations.map((point: any) => Number(point.currentSlot));
+  const minSlot = Math.min(...slots);
+  const maxSlot = Math.max(...slots);
+  const range = Math.max(1, maxSlot - minSlot);
+  const coordinates = slots.map((slot: number, index: number) => ({
+    x: 34 + (index / Math.max(1, slots.length - 1)) * 692,
+    y: 126 - ((slot - minSlot) / range) * 92
+  }));
+  const line = coordinates.map((point: any) => point.x.toFixed(1) + ',' + point.y.toFixed(1)).join(' ');
+  const firstTime = new Date(observations[0].observedAt);
+  const lastTime = new Date(observations[observations.length - 1].observedAt);
+  return <div className="slot-chart">
+    <div className="slot-chart-head"><span>CONFIRMED SLOT · STORED OBSERVATIONS</span><strong>{fmt(maxSlot - minSlot, 0)} slot span</strong></div>
+    <svg viewBox="0 0 760 158" role="img" aria-label="Confirmed Solana slot observations over time">
+      <line x1="34" y1="24" x2="726" y2="24" className="slot-chart-grid"/>
+      <line x1="34" y1="70" x2="726" y2="70" className="slot-chart-grid"/>
+      <line x1="34" y1="126" x2="726" y2="126" className="slot-chart-grid"/>
+      <polyline points={line} className="slot-chart-line"/>
+      {coordinates.filter((point: any, index: number) => index === 0 || index === coordinates.length - 1).map((point: any, index: number) => <circle key={index} cx={point.x} cy={point.y} r="4" className="slot-chart-point"/>)}
+    </svg>
+    <div className="slot-chart-axis"><span>{firstTime.toLocaleString()}</span><span>{lastTime.toLocaleString()}</span></div>
+    <div className="slot-chart-range"><span>Min {fmt(minSlot, 0)}</span><span>Max {fmt(maxSlot, 0)}</span><span>{observations.length} points plotted</span></div>
+    <p className="muted">Only stored observations are plotted. The connecting line is a visual guide; missing intervals are not reconstructed or interpolated.</p>
+  </div>;
+}
+
 function JsonRows({ rows }: { rows: any[] }) {
   if (!rows?.length) return <p className="muted">No records returned by this query.</p>;
   return <div className="rows">{rows.map((row, i) => <div className="data-row" key={i}><code>{row.signature || row.address || row.mint || row.pubkey || 'Record ' + (i + 1)}</code><span>{row.err ? 'Failed' : row.blockTime ? new Date(row.blockTime * 1000).toLocaleString() : row.amount ? row.amount : 'Observed'}</span></div>)}</div>;
@@ -28,6 +65,9 @@ function JsonRows({ rows }: { rows: any[] }) {
 export default function Home() {
   const [tab, setTab] = useState<Tab>('network');
   const [network, setNetwork] = useState<any>(null);
+  const [marketData, setMarketData] = useState<any>(null);
+  const [marketSearch, setMarketSearch] = useState('');
+  const [marketOrder, setMarketOrder] = useState('rank');
   const [history, setHistory] = useState<any>(null);
   const [dapps, setDapps] = useState<any>(null);
   const [ecosystem, setEcosystem] = useState<any>(null);
@@ -50,6 +90,12 @@ export default function Home() {
   const [busy, setBusy] = useState('');
   const [errorText, setErrorText] = useState('');
 
+  const loadMarkets = useCallback(async () => {
+    setBusy('markets'); setErrorText('');
+    try { const r = await api.get('/api/market/overview'); setMarketData(r.data); }
+    catch (e: any) { setErrorText(e?.message || 'Market data query failed'); }
+    finally { setBusy(''); }
+  }, []);
   const loadNetwork = useCallback(async () => {
     setBusy('network'); setErrorText('');
     try {
@@ -88,6 +134,7 @@ export default function Home() {
   const lookupTx = async () => { setBusy('transaction'); setErrorText(''); try { const r = await api.get('/api/tools/transaction?signature=' + encodeURIComponent(signature)); setTxResult(r.data); } catch (e: any) { setErrorText(e?.message || 'Transaction query failed'); } finally { setBusy(''); } };
 
   useEffect(() => { void loadNetwork(); }, [loadNetwork]);
+  useEffect(() => { if (tab === 'markets' && !marketData) void loadMarkets(); }, [tab, marketData, loadMarkets]);
   useEffect(() => { if (tab === 'dapps' && !dapps) void loadDapps(); if (tab === 'defi' && !protocols) void loadProtocols(); if (tab === 'scams' && !scamIntel) void loadScams(); }, [tab, dapps, protocols, scamIntel, loadDapps, loadProtocols, loadScams]);
 
   return <div className="app-shell">
@@ -99,12 +146,33 @@ export default function Home() {
       <div className="sidebar-foot">BETA 0.2 · SOLANA MAINNET</div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span>INDEPENDENTCHAIN / BETA</span><h1>{tabs.find(t => t.id === tab)?.label}</h1></div><button className="refresh" onClick={() => tab === 'network' ? void loadNetwork() : tab === 'dapps' ? void loadDapps() : tab === 'defi' ? void loadProtocols() : tab === 'scams' ? void loadScams() : setErrorText('Run a lookup to refresh this view.')} disabled={!!busy}><RefreshCw size={15}/> Refresh</button></header>
+      <header className="topbar"><div><span>INDEPENDENTCHAIN / BETA</span><h1>{tabs.find(t => t.id === tab)?.label}</h1></div><button className="refresh" onClick={() => tab === 'markets' ? void loadMarkets() : tab === 'network' ? void loadNetwork() : tab === 'dapps' ? void loadDapps() : tab === 'defi' ? void loadProtocols() : tab === 'scams' ? void loadScams() : setErrorText('Run a lookup to refresh this view.')} disabled={!!busy}><RefreshCw size={15}/> Refresh</button></header>
       <div className="content">
         {errorText && <div className="error-banner">{errorText}</div>}
         {busy && <div className="loading-line">Querying Solana mainnet RPC…</div>}
 
-        {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>
+        {tab === 'markets' && <>
+          <div className="intro"><div><span className="eyebrow">00 / DIGITAL ASSET MARKETS</span><h2>Crypto market overview.</h2><p>Market prices, capitalization and trading activity from a disclosed public data provider.</p></div><span className="source-chip">PROVIDER DATA · USD</span></div>
+          {marketData?.accessMode === 'keyless-evaluation' && <div className="market-preview-note"><strong>Preview access only.</strong> This screen is using CoinMarketCap's keyless evaluation API. Configure the free Basic API key as COINMARKETCAP_API_KEY before production; the production endpoint is intentionally disabled without it.</div>}
+          <div className="metric-grid market-global">
+            <Metric label="TOTAL MARKET CAP" value={usd(marketData?.global?.marketCapUsd, 0)} note="Provider-reported global market capitalization"/>
+            <Metric label="24H TRADING VOLUME" value={usd(marketData?.global?.volume24hUsd, 0)} note="Reported 24-hour volume"/>
+            <Metric label="BITCOIN DOMINANCE" value={marketData?.global?.bitcoinDominancePct == null ? '—' : fmt(marketData.global.bitcoinDominancePct, 2) + '%'} note="Share of reported market cap"/>
+            <Metric label="MARKET CAP CHANGE · 24H" value={pct(marketData?.global?.marketCapChange24hPct)} note={fmt(marketData?.global?.cryptocurrencies, 0) + ' tracked cryptocurrencies'}/>
+          </div>
+          <Panel title="Cryptocurrency rankings" subtitle={marketData?.methodology || 'Loading provider market data.'}>
+            <div className="market-toolbar">
+              <div className="market-search"><Search size={16}/><input value={marketSearch} onChange={e => setMarketSearch(e.target.value)} placeholder="Search name or ticker"/></div>
+              <select value={marketOrder} onChange={e => setMarketOrder(e.target.value)} aria-label="Sort market assets"><option value="rank">Sort: Market rank</option><option value="volume">Sort: 24h volume</option></select>
+            </div>
+            <div className="table-wrap market-table-wrap"><table className="market-table"><thead><tr><th>#</th><th>ASSET</th><th>PRICE</th><th>24H</th><th>7D</th><th>MARKET CAP</th><th>24H VOLUME</th></tr></thead><tbody>
+              {[...(marketData?.assets || [])].filter((asset:any) => (asset.name + ' ' + asset.symbol).toLowerCase().includes(marketSearch.toLowerCase())).sort((a:any,b:any) => marketOrder === 'volume' ? (b.volume24hUsd || 0) - (a.volume24hUsd || 0) : a.rank - b.rank).map((asset:any) => <tr key={asset.id}><td className="market-rank">{asset.rank}</td><td><div className="market-asset"><span className="market-coin" aria-label={`${asset.name} logo`}><span className="market-coin-fallback">{asset.symbol.slice(0,1)}</span><img src={asset.logoUrl} alt="" loading="lazy" onError={(e:any) => { e.currentTarget.style.display = "none"; }}/></span><span><strong>{asset.name}</strong><small>{asset.symbol}</small></span></div></td><td className="market-price">{usd(asset.priceUsd, asset.priceUsd < 1 ? 6 : 2)}</td><td className={asset.change24hPct >= 0 ? 'market-positive' : 'market-negative'}>{pct(asset.change24hPct)}</td><td className={asset.change7dPct >= 0 ? 'market-positive' : 'market-negative'}>{pct(asset.change7dPct)}</td><td>{usd(asset.marketCapUsd, 0)}</td><td>{usd(asset.volume24hUsd, 0)}</td></tr>)}
+            </tbody></table></div>
+            {!marketData?.assets?.length && <p className="muted">No market records are available. Refresh to retry the provider request.</p>}
+            <div className="market-footnote"><span>Source: <a href={marketData?.sourceUrl || 'https://coinmarketcap.com/api/'} target="_blank" rel="noreferrer">Data provided by CoinMarketCap</a></span><span>Fetched: {marketData?.sampledAt ? new Date(marketData.sampledAt).toLocaleString() : '—'} · Provider updated: {marketData?.providerUpdatedAt ? new Date(marketData.providerUpdatedAt).toLocaleString() : 'not supplied'}</span></div>
+          </Panel>
+        </>}
+\n        {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>
           <div className="metric-grid">
             <Metric label="CLUSTER HEALTH" value={network?.status === 'healthy' ? 'Operational' : network?.status || 'Loading'} note="getHealth response"/>
             <Metric label="CONFIRMED SLOT" value={fmt(network?.currentSlot, 0)} note="getSlot · confirmed"/>
@@ -115,6 +183,7 @@ export default function Home() {
             <div className="metric-grid compact"><Metric label="CURRENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.currentVoteAccounts, 0)} note="Current set"/><Metric label="DELINQUENT VOTE ACCOUNTS" value={fmt(network?.validatorMetrics?.delinquentVoteAccounts, 0)} note="Delinquent set"/><Metric label="ACTIVATED STAKE" value={network?.validatorMetrics?.currentActivatedStakeSol == null ? '—' : fmt(network.validatorMetrics.currentActivatedStakeSol, 0) + ' SOL'} note="Current vote-account stake"/><Metric label="TOP 10 SHARE" value={network?.validatorMetrics?.top10StakeSharePct == null ? '—' : fmt(network.validatorMetrics.top10StakeSharePct, 1) + '%'} note="Share of current-set stake"/></div>
           </Panel>
           <Panel title="Stored slot observations" subtitle={fmt(history?.totalObservations, 0) + ' actual records · last 24 hours · no interpolation'}>
+            <SlotHistoryChart points={history?.points || []}/>
             <div className="history-list">{(history?.points || []).slice(-12).reverse().map((p: any, i: number) => <div className="data-row" key={i}><span>{new Date(p.observedAt).toLocaleString()}</span><strong>Slot {fmt(p.currentSlot, 0)}</strong><span>Epoch {fmt(p.epoch, 0)}</span></div>)}</div>
             {(!history?.points?.length) && <p className="muted">No stored observations in this window yet.</p>}
           </Panel>

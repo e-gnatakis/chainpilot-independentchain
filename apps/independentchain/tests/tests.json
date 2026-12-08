@@ -21,20 +21,21 @@
   },
   {
     "name": "Load live network observations",
-    "sanity": true,
     "viewport": "desktop",
     "covers": [
       "network RPC telemetry",
       "validator metrics",
-      "historical snapshots"
+      "historical snapshots",
+      "read-only dashboard history access"
     ],
-    "description": "Loads actual Solana RPC values and stored network observations without fabricating missing data.",
+    "description": "Loads actual Solana RPC values and stored network observations while ensuring dashboard reads do not create historical records.",
     "steps": [
       "Open the Network Observatory",
       "Wait for RPC and history requests",
-      "Inspect health, slot, throughput and validator values"
+      "Inspect health, slot, throughput and validator values",
+      "Refresh the dashboard and verify the history view remains read-only"
     ],
-    "expected": "RPC-derived values or explicit unavailable states are shown with sampled throughput and source qualifications."
+    "expected": "RPC-derived values or explicit unavailable states are shown with sampled throughput and source qualifications. The interface states that only the scheduled sampler writes historical observations."
   },
   {
     "name": "Load curated dApp program observations",

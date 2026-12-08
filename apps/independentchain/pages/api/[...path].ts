@@ -25,7 +25,9 @@ async function supabase(path: string, body?: unknown) {
   return r.json();
 }
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
+  // Default to private, non-cacheable responses. Routes opt into shared caching explicitly below.
+  // This prevents wallet, token, and address lookups from entering shared CDN caches.
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   const parts = Array.isArray(req.query.path) ? req.query.path : [String(req.query.path || '')];
   const route = '/' + parts.join('/');
@@ -33,12 +35,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
-      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200');
       const apiKey = process.env.COINMARKETCAP_API_KEY;
       const accessMode = apiKey ? 'authenticated-basic' : 'keyless-evaluation';
       if (!apiKey && process.env.VERCEL_ENV === 'production') {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         return send(res,503,{error:'Configure COINMARKETCAP_API_KEY using the free Basic API plan before enabling the market feed in production.'});
       }
+      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
       const base = apiKey ? 'https://pro-api.coinmarketcap.com' : 'https://pro-api.coinmarketcap.com/public-api';
       const headers: Record<string,string> = { accept: 'application/json' };
       if (apiKey) headers['X-CMC_PRO_API_KEY'] = apiKey;
@@ -96,6 +99,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
     if (route === '/solana/network') {
+      res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=20');
       const [health, slot, epochInfo, samples, votes] = await Promise.all([rpc('getHealth'), rpc('getSlot', [{ commitment: 'confirmed' }]), rpc('getEpochInfo', [{ commitment: 'confirmed' }]), rpc('getRecentPerformanceSamples', [1]), rpc('getVoteAccounts', [{ commitment: 'confirmed' }]).catch(() => null)]);
       const sample = Array.isArray(samples) ? samples[0] : null;
       const current = votes?.current || [];
@@ -113,14 +117,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return send(res, 200, { status: 'available', ...(history as object), windowHours: hours });
     }
     if (route === '/research/dapps') {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
       const programs = await Promise.all(PROGRAMS.slice(0,2).map(async p => { try { const [account, sigs] = await Promise.all([rpc('getAccountInfo',[p.id,{encoding:'base64',commitment:'confirmed'}]),rpc('getSignaturesForAddress',[p.id,{limit:20,commitment:'confirmed'}])]); return { ...p, executable: (account as any)?.value?.executable === true, owner: (account as any)?.value?.owner ?? null, observedSignatures: Array.isArray(sigs) ? sigs.length : 0, latestObserved: Array.isArray(sigs) ? sigs[0]?.blockTime ?? null : null, status: (account as any)?.value?.executable ? 'verified_on_chain' : 'not_verified' }; } catch { return { ...p, executable: null, owner: null, observedSignatures: null, latestObserved: null, status: 'rpc_unavailable' }; } }));
       return send(res,200,{ source:'Solana public mainnet-beta RPC', sampledAt:new Date().toISOString(), sampleLimit:20, programs, methodology:'Observed signatures returned for each program address. This bounded sample is not complete protocol volume, unique users, revenue or TVL.' });
     }
     if (route === '/research/protocols') {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
       const results = await Promise.all(PROGRAMS.map(async p => { try { const sigs = await rpc('getSignaturesForAddress',[p.id,{limit:12,commitment:'confirmed'}]) as any[]; const txs = await Promise.all((sigs || []).slice(0,6).map((s:any)=>rpc('getTransaction',[s.signature,{encoding:'jsonParsed',commitment:'confirmed',maxSupportedTransactionVersion:0}]).catch(()=>null))); const valid=txs.filter(Boolean) as any[]; const payers=new Set(valid.map((tx:any)=>{const k=tx?.transaction?.message?.accountKeys?.[0];return typeof k==='string'?k:k?.pubkey;}).filter(Boolean)); return {...p,status:'available',observedSignatures:sigs?.length??0,inspectedTransactions:valid.length,successfulTransactions:valid.filter((tx:any)=>tx?.meta?.err==null).length,distinctSampledFeePayers:payers.size,sampledFeesSol:valid.reduce((n:number,tx:any)=>n+Number(tx?.meta?.fee??0),0)/1e9,latestObserved:sigs?.[0]?.blockTime??null}; } catch { return {...p,status:'unavailable'}; } }));
       return send(res,200,{programs:results,sampledAt:new Date().toISOString(),source:'Solana public mainnet-beta RPC',methodology:'At most 12 recent signatures and 6 fetched transactions per program. These samples are not total protocol fees, revenue, TVL or users.'});
     }
     if (route === '/research/ecosystem') {
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
       const r = await fetch('https://api.llama.fi/protocols', { signal: AbortSignal.timeout(20000), headers: { 'accept': 'application/json' } });
       if (!r.ok) throw new Error('DeFiLlama protocols endpoint returned HTTP ' + r.status);
       const all = await r.json() as any[];
@@ -154,7 +161,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
       return send(res,200,{chain,address,provider:'GoPlus Security API',providerUrl:'https://docs.gopluslabs.io/',checkedAt:new Date().toISOString(),tokenSecurity:data.result??null,rugpullAssessment:rugpull,methodology:'Provider-generated security indicators, not an independent audit or proof of fraud. Results may be incomplete, delayed or false positive; interpret each field in context.'});
     }
-    if (route === '/research/scams') return send(res,200,{incidents:[],status:'no_curated_feed_connected',methodology:'No scam allegations are shown until supported by attributable evidence. Future records must include source, timestamp, chain, address, confidence and verification status.',categories:['confirmed_exploit','confirmed_rugpull','phishing','malicious_contract','suspicious_activity'],updatedAt:new Date().toISOString()});
+    if (route === '/research/scams') { res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120'); return send(res,200,{incidents:[],status:'no_curated_feed_connected',methodology:'No scam allegations are shown until supported by attributable evidence. Future records must include source, timestamp, chain, address, confidence and verification status.',categories:['confirmed_exploit','confirmed_rugpull','phishing','malicious_contract','suspicious_activity'],updatedAt:new Date().toISOString()}); }
     if (route === '/research/token') {
       const mint=String(q.mint||'').trim(); if(!validSolana(mint)||mint.length>44) return send(res,400,{error:'Enter a valid Solana mint address.'});
       const [supply,largest,account]=await Promise.all([rpc('getTokenSupply',[mint,{commitment:'confirmed'}]),rpc('getTokenLargestAccounts',[mint,{commitment:'confirmed'}]),rpc('getAccountInfo',[mint,{encoding:'base64',commitment:'confirmed'}])]);
@@ -172,5 +179,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const msg=tx.transaction?.message; return send(res,200,{found:true,signature,slot:tx.slot,blockTime:tx.blockTime,feeSol:Number(tx.meta?.fee??0)/1e9,error:tx.meta?.err??null,status:tx.meta?.err==null?'success':'failed',accountKeys:(msg?.accountKeys??[]).slice(0,20).map((k:any)=>typeof k==='string'?k:k.pubkey),instructions:(msg?.instructions??[]).slice(0,20).map((ix:any)=>({program:ix.program,programId:ix.programId,parsedType:ix.parsed?.type??null,parsedInfo:ix.parsed?.info??null})),source:'Solana public mainnet-beta RPC',sampledAt:new Date().toISOString()});
     }
     return send(res,404,{error:'Unknown IndependentChain API route.'});
-  } catch (e) { return send(res,502,{error:e instanceof Error?e.message:'Upstream service unavailable'}); }
+  } catch (e) {
+    // Failed upstream responses must never inherit a successful route's CDN policy.
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    // Keep provider internals and upstream response text out of the public API payload.
+    console.error('IndependentChain API upstream failure', {
+      route,
+      errorType: e instanceof Error ? e.name : 'UnknownError',
+    });
+    return send(res, 502, { error: 'An upstream data provider is temporarily unavailable. Please retry shortly.' });
+  }
 }

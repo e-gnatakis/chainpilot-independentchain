@@ -26,10 +26,21 @@ Do not build a thin UI wrapper around CoinGecko, CoinMarketCap, or another aggre
 | Exchange public APIs | Exchange-specific trades, tickers, order books and candles | Independent rate limits, symbols and market conventions |
 | Public blockchain RPCs | Ground-truth reads and verification of on-chain state | Shared, rate-limited, no SLA; bounded low-volume workloads only |
 
+Source terms are an engineering gate, not a footnote:
+- CoinPaprika's keyless/free plan is described as personal-use only; its own developer documentation says commercial use starts on a paid plan. Do not use the free plan in a public commercial IndependentChain product.
+- CoinGecko's Demo/free plan does not include commercial rights. Paid plans are required for commercial display; redistribution has additional restrictions. Do not use the free plan as a commercial production dependency.
+- DEX Screener permits commercial use subject to its terms, but its API terms prohibit using the API to build/market a product whose primary purpose directly competes with DEX Screener. IndependentChain must not become a thin DEX Screener clone or depend on its API as the core of the product.
+- GeckoTerminal's public API is free subject to separate API Terms of Service. Its website terms restrict general site-content use to personal, non-commercial use; review the linked API terms specifically before persistent storage, public redistribution or commercial use. Treat it as optional comparison/validation until cleared.
+- DeFiLlama API: verify endpoint-level terms and limits before each integration; free does not imply a redistribution license.
+
 Official references:
-- DEX Screener: https://docs.dexscreener.com/api/reference
+- DEX Screener API reference: https://docs.dexscreener.com/api/reference
+- DEX Screener API terms: https://docs.dexscreener.com/api/api-terms-and-conditions
 - GeckoTerminal API: https://api.geckoterminal.com/docs/index.html
 - GeckoTerminal terms: https://www.geckoterminal.com/terms-conditions
+- CoinPaprika developer hub: https://coinpaprika.com/developers
+- CoinGecko API pricing/licensing: https://www.coingecko.com/en/api/pricing
+- CoinGecko API terms: https://www.coingecko.com/en/api_terms
 - DeFiLlama API: https://api-docs.defillama.com/
 - Solana RPC limits and production warning: https://solana.com/developers/docs/references/clusters
 - Solana RPC provider guidance: https://solana.com/developers/docs/rpc/providers
@@ -74,7 +85,7 @@ Replace it in stages, without mislabelling DEX data as the entire cryptocurrency
 - Label pool/token values as provider-reported or independently calculated.
 - Never sum overlapping pools into market-wide figures without a defined deduplication and methodology.
 - Never use DEX Screener boosts, ads, trending lists, or paid promotion status as evidence of quality, safety, popularity, or ranking merit.
-- CoinGecko/CoinMarketCap may remain optional comparison sources in development, but production must not require their API keys or paid plans.
+- CoinGecko/CoinPaprika may remain optional comparison sources for personal/non-commercial research under their free-plan terms, but must not be assumed eligible for commercial production. Production must not require their API keys or paid plans. Prefer independently derived on-chain data for the core product.
 
 ## 7. Free-only engineering constraints
 
@@ -147,7 +158,7 @@ Gate: UI values reconcile to stored observations and source methodology.
 - Active Vercel catch-all API route: apps/independentchain/pages/api/[...path].ts.
 - Current /market/overview endpoint uses CoinMarketCap.
 - Current /research/ecosystem endpoint calls DeFiLlama's public /protocols endpoint.
-- Existing Supabase-native scheduled collectors already ingest CoinGecko global market data (every 30 minutes), CoinPaprika top-20 tickers (every 15 minutes), DeFiLlama chain TVL (every 15 minutes), DeFiLlama protocol catalogue (hourly), multi-chain EVM telemetry (every 15 minutes), and Solana telemetry (every 15 minutes).
+- Existing Supabase-native scheduled collectors already ingest CoinGecko global market data (every 30 minutes), CoinPaprika top-20 tickers (every 15 minutes), DeFiLlama chain TVL (every 15 minutes), DeFiLlama protocol catalogue (hourly), multi-chain EVM telemetry (every 15 minutes), and Solana telemetry (every 15 minutes). These are free-access provider endpoints, not open-licensed datasets; their stored records must be treated according to each provider's plan and terms.
 - A live database audit on 2026-12-08 observed 47 successful CoinGecko global runs out of 48 in the previous 24 hours; CoinPaprika had 96/96 successful runs and wrote 1,920 ticker observations; DeFiLlama chain TVL had 96/96 successful runs and wrote 672 observations; DeFiLlama protocol catalogue had 24/24 successful runs and wrote 2,400 observations. These are ingestion-run records, not independent validation of provider data accuracy.
 - The CoinGecko coin-markets collector exists in the database but is not currently scheduled and its latest recorded run was failed on 2026-11-13. Do not treat it as operational.
 - No DEX Screener or GeckoTerminal collector/source registration was present in the inspected source registry. Building the first DEX pool collector is therefore a real gap, not a duplicate of an existing collector.

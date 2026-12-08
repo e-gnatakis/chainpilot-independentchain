@@ -9,6 +9,7 @@ async function rpc(method: string, params: unknown[] = []) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: method, method, params }),
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {
@@ -125,6 +126,7 @@ async function persistSnapshot(input: {
           p_health_status: input.healthStatus,
           p_raw_response: input.rawResponse,
         }),
+        signal: AbortSignal.timeout(8000),
       }
     );
 
@@ -179,24 +181,9 @@ export const handler = router({
         const healthStatus =
           health === 'ok' ? 'healthy' : 'unknown';
 
-        const persistenceStatus = await persistSnapshot({
-          currentSlot: Number(slot),
-          epoch: epoch.epoch,
-          slotIndex: epoch.slotIndex,
-          slotsInEpoch: epoch.slotsInEpoch,
-          epochProgress,
-          sampleTps,
-          samplePeriodSeconds: sample?.samplePeriodSecs ?? null,
-          sampledTransactions: sample?.numTransactions ?? null,
-          healthStatus,
-          rawResponse: {
-            health,
-            slot,
-            epochInfo,
-            performanceSample: sample ?? null,
-            validatorSummary: validatorMetrics,
-          },
-        });
+        // Dashboard reads are side-effect free. Historical records are written
+        // only by the independent scheduled sampler.
+        const persistenceStatus = 'read_only';
         return json({
           status: healthStatus === 'healthy' ? 'healthy' : 'unavailable',
           currentSlot: slot,
@@ -255,6 +242,7 @@ export const handler = router({
               p_hours: hours,
               p_limit: 240,
             }),
+            signal: AbortSignal.timeout(8000),
           }
         );
 

@@ -147,6 +147,10 @@ Gate: UI values reconcile to stored observations and source methodology.
 - Active Vercel catch-all API route: apps/independentchain/pages/api/[...path].ts.
 - Current /market/overview endpoint uses CoinMarketCap.
 - Current /research/ecosystem endpoint calls DeFiLlama's public /protocols endpoint.
+- Existing Supabase-native scheduled collectors already ingest CoinGecko global market data (every 30 minutes), CoinPaprika top-20 tickers (every 15 minutes), DeFiLlama chain TVL (every 15 minutes), DeFiLlama protocol catalogue (hourly), multi-chain EVM telemetry (every 15 minutes), and Solana telemetry (every 15 minutes).
+- A live database audit on 2026-12-08 observed 47 successful CoinGecko global runs out of 48 in the previous 24 hours; CoinPaprika had 96/96 successful runs and wrote 1,920 ticker observations; DeFiLlama chain TVL had 96/96 successful runs and wrote 672 observations; DeFiLlama protocol catalogue had 24/24 successful runs and wrote 2,400 observations. These are ingestion-run records, not independent validation of provider data accuracy.
+- The CoinGecko coin-markets collector exists in the database but is not currently scheduled and its latest recorded run was failed on 2026-11-13. Do not treat it as operational.
+- No DEX Screener or GeckoTerminal collector/source registration was present in the inspected source registry. Building the first DEX pool collector is therefore a real gap, not a duplicate of an existing collector.
 - Solana network telemetry reads from the public Solana RPC.
 - Historical Solana observations and TVL observations are read from the existing Supabase database.
 - Legacy AppDeploy backend and hourly cron configuration still exist in the repository and must not be treated as retired.

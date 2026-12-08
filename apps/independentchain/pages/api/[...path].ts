@@ -35,12 +35,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
-      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
       const apiKey = process.env.COINMARKETCAP_API_KEY;
       const accessMode = apiKey ? 'authenticated-basic' : 'keyless-evaluation';
       if (!apiKey && process.env.VERCEL_ENV === 'production') {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         return send(res,503,{error:'Configure COINMARKETCAP_API_KEY using the free Basic API plan before enabling the market feed in production.'});
       }
+      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
       const base = apiKey ? 'https://pro-api.coinmarketcap.com' : 'https://pro-api.coinmarketcap.com/public-api';
       const headers: Record<string,string> = { accept: 'application/json' };
       if (apiKey) headers['X-CMC_PRO_API_KEY'] = apiKey;
@@ -179,6 +180,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     return send(res,404,{error:'Unknown IndependentChain API route.'});
   } catch (e) {
+    // Failed upstream responses must never inherit a successful route's CDN policy.
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     // Keep provider internals and upstream response text out of the public API payload.
     console.error('IndependentChain API upstream failure', {
       route,

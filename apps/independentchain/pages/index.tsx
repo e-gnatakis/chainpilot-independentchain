@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, ShieldCheck, Database, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
 
 type Tab = 'markets' | 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
 const tabs: { id: Tab; label: string; icon: any }[] = [
@@ -14,7 +14,6 @@ const tabs: { id: Tab; label: string; icon: any }[] = [
 ];
 const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
 const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
-const usd = (v: any, digits = 2) => v === null || v === undefined ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: digits }).format(v);
 const pct = (v: any) => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + fmt(v, 2) + '%';
 
 function Panel({ title, subtitle, children }: any) {
@@ -66,8 +65,6 @@ export default function Home() {
   const [tab, setTab] = useState<Tab>('network');
   const [network, setNetwork] = useState<any>(null);
   const [marketData, setMarketData] = useState<any>(null);
-  const [marketSearch, setMarketSearch] = useState('');
-  const [marketOrder, setMarketOrder] = useState('rank');
   const [history, setHistory] = useState<any>(null);
   const [dapps, setDapps] = useState<any>(null);
   const [ecosystem, setEcosystem] = useState<any>(null);

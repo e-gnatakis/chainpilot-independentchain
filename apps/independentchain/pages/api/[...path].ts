@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import marketFreshness from '../../lib/market-freshness';
 
 const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xlybzptupdoyjloichhz.supabase.co';
@@ -59,37 +60,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       if (!Array.isArray(rows)) throw new Error('Native pool index returned an invalid response.');
-      const nowMs = Date.now();
-      const maxObservationAgeSeconds = 30 * 60;
-      const enrichedRows = rows.map((pool: any) => {
-        const observedAtMs = Date.parse(String(pool.observed_at || ''));
-        const ageSeconds = Number.isFinite(observedAtMs) ? Math.max(0, Math.floor((nowMs - observedAtMs) / 1000)) : null;
-        const isStale = ageSeconds === null || ageSeconds > maxObservationAgeSeconds;
-        const openAtMs = pool.pool_open_at ? Date.parse(String(pool.pool_open_at)) : null;
-        const tradingAvailable = pool.swap_enabled === true
-          ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
-          : pool.swap_enabled === false ? false : null;
-        return { ...pool, observationAgeSeconds: ageSeconds, isStale, tradingAvailable };
-      });
-      const freshRows = enrichedRows.filter((pool: any) => !pool.isStale);
-      const staleRows = enrichedRows.filter((pool: any) => pool.isStale);
-      const prices = freshRows.map((p: any) => Number(p.spot_price_usdc_per_sol))
-        .filter((n: number) => Number.isFinite(n) && n > 0)
-        .sort((a: number, b: number) => a - b);
-      const middle = Math.floor(prices.length / 2);
-      const median = prices.length ? (prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2) : null;
-      const latestSlot = freshRows.reduce((n: number, p: any) => Math.max(n, Number(p.slot) || 0), 0) || null;
-      const sampledAt = freshRows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
-      const latestObservedAt = enrichedRows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
+      const {
+        enrichedRows,
+        freshRows,
+        staleRows,
+        prices,
+        medianPrice,
+        latestFreshAt,
+        latestObservedAt,
+        latestFreshSlot,
+        maxObservationAgeSeconds,
+      } = marketFreshness.enrichPoolObservations(rows, Date.now(), 30 * 60);
       return send(res, 200, {
         status: freshRows.length ? 'partial_native_data' : rows.length ? 'stale_data' : 'indexer_pending',
         assets: [],
         global: null,
         dexPools: enrichedRows,
         source: 'Solana public mainnet-beta RPC · Raydium CPMM PoolState and token vaults',
-        sampledAt,
+        sampledAt: latestFreshAt,
         latestObservedAt,
-        snapshotSlot: latestSlot,
+        snapshotSlot: latestFreshSlot,
         freshness: {
           maxObservationAgeSeconds,
           includedPools: freshRows.length,
@@ -107,7 +97,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           completeness: 'partial',
         },
         metrics: {
-          medianTrackedPoolSpotUsdcPerSol: median,
+          medianTrackedPoolSpotUsdcPerSol: medianPrice,
           minimumTrackedPoolSpotUsdcPerSol: prices.length ? prices[0] : null,
           maximumTrackedPoolSpotUsdcPerSol: prices.length ? prices[prices.length - 1] : null,
           aggregation: 'unweighted median across fresh tracked pools only',

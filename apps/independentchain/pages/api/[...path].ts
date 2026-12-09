@@ -35,11 +35,12 @@ async function supabasePublic(path: string) {
   return r.json();
 }
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   const parts = Array.isArray(req.query.path) ? req.query.path : [String(req.query.path || '')];
   const route = '/' + parts.join('/');
   const q = req.query;
+  const publicCacheRoutes = new Set(['/market/overview', '/solana/network', '/research/dapps', '/research/protocols', '/research/ecosystem', '/research/tvl', '/research/scams']);
+  res.setHeader('Cache-Control', publicCacheRoutes.has(route) ? 's-maxage=15, stale-while-revalidate=30' : 'private, no-store');
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
@@ -58,33 +59,62 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       }
       if (!Array.isArray(rows)) throw new Error('Native pool index returned an invalid response.');
-      const prices = rows.map((p: any) => Number(p.spot_price_usdc_per_sol)).filter((n: number) => Number.isFinite(n) && n > 0).sort((a: number, b: number) => a - b);
+      const nowMs = Date.now();
+      const maxObservationAgeSeconds = 30 * 60;
+      const enrichedRows = rows.map((pool: any) => {
+        const observedAtMs = Date.parse(String(pool.observed_at || ''));
+        const ageSeconds = Number.isFinite(observedAtMs) ? Math.max(0, Math.floor((nowMs - observedAtMs) / 1000)) : null;
+        const isStale = ageSeconds === null || ageSeconds > maxObservationAgeSeconds;
+        const openAtMs = pool.pool_open_at ? Date.parse(String(pool.pool_open_at)) : null;
+        const tradingAvailable = pool.swap_enabled === true
+          ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
+          : pool.swap_enabled === false ? false : null;
+        return { ...pool, observationAgeSeconds: ageSeconds, isStale, tradingAvailable };
+      });
+      const freshRows = enrichedRows.filter((pool: any) => !pool.isStale);
+      const staleRows = enrichedRows.filter((pool: any) => pool.isStale);
+      const prices = freshRows.map((p: any) => Number(p.spot_price_usdc_per_sol))
+        .filter((n: number) => Number.isFinite(n) && n > 0)
+        .sort((a: number, b: number) => a - b);
       const middle = Math.floor(prices.length / 2);
       const median = prices.length ? (prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2) : null;
-      const latestSlot = rows.reduce((n: number, p: any) => Math.max(n, Number(p.slot) || 0), 0) || null;
-      const sampledAt = rows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
+      const latestSlot = freshRows.reduce((n: number, p: any) => Math.max(n, Number(p.slot) || 0), 0) || null;
+      const sampledAt = freshRows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
+      const latestObservedAt = enrichedRows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
       return send(res, 200, {
-        status: rows.length ? 'partial_native_data' : 'indexer_pending',
+        status: freshRows.length ? 'partial_native_data' : rows.length ? 'stale_data' : 'indexer_pending',
         assets: [],
         global: null,
-        dexPools: rows,
+        dexPools: enrichedRows,
         source: 'Solana public mainnet-beta RPC · Raydium CPMM PoolState and token vaults',
         sampledAt,
+        latestObservedAt,
         snapshotSlot: latestSlot,
+        freshness: {
+          maxObservationAgeSeconds,
+          includedPools: freshRows.length,
+          excludedStalePools: staleRows.length,
+          totalIndexedPools: rows.length,
+        },
         coverage: {
           indexedPools: rows.length,
-          indexedTokens: rows.length ? 2 : 0,
+          freshPools: freshRows.length,
+          stalePools: staleRows.length,
+          indexedTokens: freshRows.length ? 2 : 0,
           chains: ['solana-mainnet-beta'],
           dex: 'Raydium CPMM',
           pair: 'WSOL/USDC',
+          completeness: 'partial',
         },
         metrics: {
           medianTrackedPoolSpotUsdcPerSol: median,
           minimumTrackedPoolSpotUsdcPerSol: prices.length ? prices[0] : null,
           maximumTrackedPoolSpotUsdcPerSol: prices.length ? prices[prices.length - 1] : null,
-          aggregation: 'unweighted median across the currently indexed pool set',
+          aggregation: 'unweighted median across fresh tracked pools only',
+          includedPoolCount: freshRows.length,
+          excludedStalePoolCount: staleRows.length,
         },
-        methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. The median is unweighted across tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
+        methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. Aggregates include only observations no older than 30 minutes; stale pools remain individually marked and are excluded from current aggregates. Swap permission is distinct from trading availability, which also depends on pool open time. The median is unweighted across fresh tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
       });
     }
     if (route === '/solana/network') {
@@ -168,5 +198,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const msg=tx.transaction?.message; return send(res,200,{found:true,signature,slot:tx.slot,blockTime:tx.blockTime,feeSol:Number(tx.meta?.fee??0)/1e9,error:tx.meta?.err??null,status:tx.meta?.err==null?'success':'failed',accountKeys:(msg?.accountKeys??[]).slice(0,20).map((k:any)=>typeof k==='string'?k:k.pubkey),instructions:(msg?.instructions??[]).slice(0,20).map((ix:any)=>({program:ix.program,programId:ix.programId,parsedType:ix.parsed?.type??null,parsedInfo:ix.parsed?.info??null})),source:'Solana public mainnet-beta RPC',sampledAt:new Date().toISOString()});
     }
     return send(res,404,{error:'Unknown IndependentChain API route.'});
-  } catch (e) { return send(res,502,{error:e instanceof Error?e.message:'Upstream service unavailable'}); }
+  } catch (e) {
+    console.error('[independentchain-api]', route, e);
+    return send(res, 502, { error: 'Upstream service unavailable', route, timestamp: new Date().toISOString() });
+  }
 }

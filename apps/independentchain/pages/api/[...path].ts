@@ -85,9 +85,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     }
     if (route === '/research/tvl') {
-      if (!KEY) return send(res,200,{status:'not_configured',observations:[],sampledAt:new Date().toISOString(),methodology:'Existing Supabase TVL observations are preserved but not exposed until the server-side Supabase key is configured.'});
-      const rows = await supabase('/rest/v1/defi_tvl_observations?select=network,observed_at,tvl_usd,metric_key,source_url&order=observed_at.desc&limit=200');
-      return send(res,200,{observations:rows,source:'Existing IndependentChain Supabase ingestion',sampledAt:new Date().toISOString(),methodology:'Historical observations as stored by configured upstream providers; not independently audited TVL.'});
+      return send(res, 200, {
+        status: 'native_indexer_pending',
+        observations: [],
+        sampledAt: new Date().toISOString(),
+        methodology: 'Legacy third-party TVL observations are intentionally withheld from the public product. IndependentChain will publish TVL only after protocol-specific contract balances, token prices, exclusions and methodology can be independently reproduced.',
+      });
     }
     if (route === '/research/token-security') {
       const chain = String(q.chain || '1');

@@ -28,6 +28,7 @@ begin
     loop
       v_attempt := v_attempt + 1;
       v_retry := false;
+      v_retry_after := null;
 
       begin
         v_response := extensions.http_post(

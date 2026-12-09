@@ -7,7 +7,7 @@
 
 Build an IndependentChain-owned market and on-chain data pipeline using public blockchain data, free-to-access public APIs, and open-source software. IndependentChain must own collection schedules, normalization, validation, metric definitions, historical records, and analytical conclusions.
 
-Do not build a thin UI wrapper around CoinGecko, CoinMarketCap, or another aggregator. Third-party providers may be attributed inputs or cross-checks, never silently treated as IndependentChain's source of truth.
+Do not build a thin UI wrapper around any market-data or TVL aggregator. Competitor aggregators are excluded from production, discovery, fallback, cross-check and ranking inputs; IndependentChain must derive its own observations from primary chain and protocol data.
 
 ## 2. Important terminology
 
@@ -77,7 +77,7 @@ Do not initially ingest every swap or every account on Solana. That requires an 
 
 ## 6. Market Overview replacement
 
-The current portable API route uses CoinMarketCap for global market overview and top-50 rankings. That feed is not an acceptable permanent dependency under the zero-paid-provider policy.
+The legacy portable API route previously used CoinMarketCap for global market overview and top-50 rankings. That request has been removed; the endpoint now reports that native indexing is pending.
 
 Replace it in stages, without mislabelling DEX data as the entire cryptocurrency market:
 - Keep a Global Market Snapshot only if a free source permits the intended use; otherwise show unavailable rather than inventing or extrapolating global market capitalization.
@@ -85,7 +85,7 @@ Replace it in stages, without mislabelling DEX data as the entire cryptocurrency
 - Label pool/token values as provider-reported or independently calculated.
 - Never sum overlapping pools into market-wide figures without a defined deduplication and methodology.
 - Never use DEX Screener boosts, ads, trending lists, or paid promotion status as evidence of quality, safety, popularity, or ranking merit.
-- CoinGecko/CoinPaprika may remain optional comparison sources for personal/non-commercial research under their free-plan terms, but must not be assumed eligible for commercial production. Production must not require their API keys or paid plans. Prefer independently derived on-chain data for the core product.
+- No CoinGecko, CoinPaprika, CoinMarketCap, DeFiLlama, DEX Screener, GeckoTerminal or comparable market-data aggregator may be used as a production input, fallback, discovery source, cross-check or public ranking source. Historical imported records remain internal audit material only.
 
 ## 7. Free-only engineering constraints
 
@@ -146,7 +146,7 @@ Gate: at least 24 hours of verified collection, no duplicate logical samples, vi
 ### Phase D — user-facing DEX Markets
 - Introduce DEX Markets view and provenance display.
 - Do not call it global market capitalization or total market volume.
-- Remove production dependence on CoinMarketCap API keys.
+- Verify that production market endpoints and UI operate without competitor aggregator API keys or provider-generated rankings.
 Gate: UI values reconcile to stored observations and source methodology.
 
 ### Phase E — expansion
@@ -156,8 +156,8 @@ Gate: UI values reconcile to stored observations and source methodology.
 ## 11. Current known repository facts
 
 - Active Vercel catch-all API route: apps/independentchain/pages/api/[...path].ts.
-- Current /market/overview endpoint uses CoinMarketCap.
-- Current /research/ecosystem endpoint calls DeFiLlama's public /protocols endpoint.
+- The legacy /market/overview endpoint previously used CoinMarketCap; the active branch now returns an explicit native-indexer-pending response.
+- The legacy /research/ecosystem endpoint previously called DeFiLlama; the active branch now returns an explicit native-indexer-pending response.
 - On 2026-12-09, CoinGecko global, CoinPaprika top-tickers and DeFiLlama protocol-catalogue cron jobs were disabled. The mixed EVM telemetry collector was rewritten and executed successfully for six EVM networks without querying DeFiLlama. CoinGecko coin-markets and DeFiLlama chain-TVL sources are marked non-primary; historical rows are retained but not exposed as native metrics. Solana telemetry and EVM network telemetry continue through public RPC sources.
 - A live database audit on 2026-12-08 observed 47 successful CoinGecko global runs out of 48 in the previous 24 hours; CoinPaprika had 96/96 successful runs and wrote 1,920 ticker observations; DeFiLlama chain TVL had 96/96 successful runs and wrote 672 observations; DeFiLlama protocol catalogue had 24/24 successful runs and wrote 2,400 observations. These are ingestion-run records, not independent validation of provider data accuracy.
 - The legacy CoinGecko coin-markets collector remains in the database but is unscheduled and marked non-primary. Do not call it.

@@ -14,7 +14,6 @@ const tabs: { id: Tab; label: string; icon: any }[] = [
 ];
 const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
 const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
-const pct = (v: any) => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + fmt(v, 2) + '%';
 
 function Panel({ title, subtitle, children }: any) {
   return <section className="panel"><div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div></div>{children}</section>;
@@ -32,8 +31,7 @@ function SlotHistoryChart({ points }: { points: any[] }) {
   }
   const slots = observations.map((point: any) => Number(point.currentSlot));
   const minSlot = Math.min(...slots);
-  const maxSlot = Math.max(...slots);
-  const range = Math.max(1, maxSlot - minSlot);
+  const maxSlot = Math.max(...slots);  const range = Math.max(1, maxSlot - minSlot);
   const coordinates = slots.map((slot: number, index: number) => ({
     x: 34 + (index / Math.max(1, slots.length - 1)) * 692,
     y: 126 - ((slot - minSlot) / range) * 92

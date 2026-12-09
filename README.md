@@ -32,7 +32,7 @@ Market data status:
 Server environment:
 - `SUPABASE_URL` (defaults to the existing project URL)
 - `SUPABASE_ANON_KEY` (public key used only with the narrowly scoped RLS-protected native pool view)
-- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose to browser code; required for privileged history/ingestion operations)
+- No Supabase service-role key is required by the Vercel application; bounded Solana history uses a `SECURITY INVOKER` RPC with the anon key and existing RLS.
 - `SOLANA_RPC_URL` (optional override)
 
 ## ChainPilot

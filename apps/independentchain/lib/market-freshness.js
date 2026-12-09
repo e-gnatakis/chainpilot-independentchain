@@ -37,7 +37,7 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     (latest, pool) => Math.max(latest, Number(pool.slot) || 0),
     0
   ) || null;
-  const snapshotBatchCount = new Set(freshRows.map((pool) => Number(pool.slot)).filter(Number.isFinite)).size;
+  const distinctSnapshotSlotCount = new Set(freshRows.map((pool) => Number(pool.slot)).filter(Number.isFinite)).size;
 
   return {
     enrichedRows,
@@ -48,7 +48,7 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     latestFreshAt,
     latestObservedAt,
     latestFreshSlot,
-    snapshotBatchCount,
+    distinctSnapshotSlotCount,
     maxObservationAgeSeconds: maxAgeSeconds,
   };
 }

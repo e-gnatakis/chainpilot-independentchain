@@ -4,7 +4,7 @@ Private development workspace for two separate Web3 products. AppDeploy remains 
 
 ## IndependentChain
 
-Evidence-first crypto and on-chain intelligence. The public market and protocol analytics surfaces are being migrated to an IndependentChain-owned data engine. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama, DEX Screener, GeckoTerminal or comparable market-data aggregator is a production dependency. No sponsored rankings, boosts or paid placement are used.
+Evidence-first crypto and on-chain intelligence. The public market surface now reads from an IndependentChain-owned on-chain data engine; coverage is deliberately partial while protocol adapters expand. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama, DEX Screener, GeckoTerminal or comparable market-data aggregator is a production dependency. No sponsored rankings, boosts or paid placement are used.
 
 Current portable beta implementation:
 - Live Solana network health, confirmed slot, epoch and bounded recent-performance sample.
@@ -31,7 +31,8 @@ Market data status:
 
 Server environment:
 - `SUPABASE_URL` (defaults to the existing project URL)
-- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose to browser code)
+- `SUPABASE_ANON_KEY` (public key used only with the narrowly scoped RLS-protected native pool view)
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose to browser code; required for privileged history/ingestion operations)
 - `SOLANA_RPC_URL` (optional override)
 
 ## ChainPilot

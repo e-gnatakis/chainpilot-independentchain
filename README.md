@@ -8,7 +8,7 @@ Evidence-first crypto and on-chain intelligence. The public market and protocol 
 
 Current portable beta implementation:
 - Live Solana network health, confirmed slot, epoch and bounded recent-performance sample.
-- Stored Solana history and DeFi TVL observations through the existing Supabase `ic` schema (requires server-side Supabase configuration).
+- Stored Solana network history through the existing Supabase `ic` schema (requires server-side Supabase configuration). Legacy third-party TVL records remain internal-only and are not displayed.
 - Solana dApp program observations for a small curated registry.
 - Native protocol directory and contract-derived TVL are not yet available; third-party aggregator outputs are intentionally withheld.
 - Token mint, wallet, address and transaction inspection through public Solana RPC.

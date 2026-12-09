@@ -17,14 +17,14 @@ declare
   v_delay numeric;
   v_retry boolean;
 begin
-  if not extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '12000') then
-    raise exception 'Unable to configure RPC request timeout';
-  end if;
-  if not extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT_MS', '3000') then
-    raise exception 'Unable to configure RPC connection timeout';
-  end if;
-
   begin
+    if not extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '12000') then
+      raise exception 'Unable to configure RPC request timeout';
+    end if;
+    if not extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT_MS', '3000') then
+      raise exception 'Unable to configure RPC connection timeout';
+    end if;
+
     loop
       v_attempt := v_attempt + 1;
       v_retry := false;
@@ -53,7 +53,8 @@ begin
 
         if v_body ? 'error' then
           if v_attempt < v_max_attempts
-             and lower(coalesce(v_body->'error'->>'message','')) ~ '(rate|too many|429)' then
+             and ((v_body->'error'->>'code') in ('-32005','429')
+               or lower(coalesce(v_body->'error'->>'message','')) ~ '(rate|too many|429)') then
             v_delay := least(power(2, v_attempt - 1), 4);
             perform pg_sleep((v_delay + random() * 0.25)::double precision);
             continue;

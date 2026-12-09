@@ -10,6 +10,7 @@ Current portable beta implementation:
 - Live Solana network health, confirmed slot, epoch and bounded recent-performance sample.
 - Stored Solana network history through the existing Supabase `ic` schema (requires server-side Supabase configuration). Legacy third-party TVL records remain internal-only and are not displayed.
 - Solana dApp program observations for a small curated registry.
+- Native Raydium CPMM WSOL/USDC pool monitor is active; current coverage is 14 pools from direct Solana RPC, not full Solana DEX coverage.
 - Native protocol directory and contract-derived TVL are not yet available; third-party aggregator outputs are intentionally withheld.
 - Token mint, wallet, address and transaction inspection through public Solana RPC.
 - A dedicated scam-intelligence workspace that currently reports that a curated incident feed is not connected. It must not imply an empty feed means no scams exist.
@@ -23,9 +24,10 @@ Important metric caveats:
 - Scam allegations require attributable evidence, source links, timestamps and confidence labels.
 
 Market data status:
-- `/api/market/overview` returns `indexer_pending` until native pool observations exist.
+- `/api/market/overview` returns pair-specific Raydium CPMM pool observations from a public RLS-protected Supabase view; it does not represent global market prices, total volume, market cap or total DEX coverage.
 - `/api/research/ecosystem` and `/api/research/tvl` withhold third-party aggregator outputs pending native indexing.
-- CoinGecko, CoinPaprika and DeFiLlama collection schedules were disabled; EVM RPC telemetry remains active.
+- CoinGecko, CoinPaprika and DeFiLlama collection schedules were disabled; EVM RPC telemetry and the Raydium CPMM SOL/USDC collector remain active.
+- Orca's prototype collector is paused and removed pending license review; its historical test observations remain private.
 
 Server environment:
 - `SUPABASE_URL` (defaults to the existing project URL)

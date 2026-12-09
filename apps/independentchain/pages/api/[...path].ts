@@ -69,7 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         latestFreshAt,
         latestObservedAt,
         latestFreshSlot,
-        snapshotBatchCount,
+        distinctSnapshotSlotCount,
         maxObservationAgeSeconds,
       } = marketFreshness.enrichPoolObservations(rows, Date.now(), 30 * 60);
       return send(res, 200, {
@@ -82,7 +82,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         latestObservedAt,
         snapshotSlot: latestFreshSlot,
         snapshotConsistency: 'Each pool and its two vaults share one finalized RPC context slot; separate 33-pool batches may have different slots.',
-        snapshotBatchCount,
+        distinctSnapshotSlotCount,
         freshness: {
           maxObservationAgeSeconds,
           includedPools: freshRows.length,

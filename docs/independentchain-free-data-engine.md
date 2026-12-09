@@ -209,10 +209,11 @@ Until then, use precise labels such as provider-reported, sampled, experimental,
 
 - The market API now calculates observation age per pool using a 30-minute freshness threshold. Missing or older observations are marked stale and excluded from current median/minimum/maximum calculations.
 - The API reports included, excluded-stale and total indexed pool counts. If no fresh observations remain, it reports `stale_data` and leaves current aggregates unavailable.
-- Each returned pool includes `observationAgeSeconds`, `isStale` and `tradingAvailable`. The latter combines the on-chain swap-permission bit with the pool opening time; it is not inferred from the swap bit alone.
+- Each returned pool includes `observationAgeSeconds`, `isStale`, `isFutureDated`, `poolStateEligibleForSwap` and `poolStateEligibility`. Pool-state eligibility combines the swap-disable bit with the opening time; it is not a guarantee that a transaction will execute.
 - Wallet, address, transaction and other non-public lookup routes now use `private, no-store` caching. Only explicitly public aggregate routes receive shared cache headers.
 - Public API error responses no longer echo raw upstream exception messages; details are logged server-side.
 - A deterministic market-freshness helper and Node built-in tests cover freshness boundaries, stale exclusion, invalid timestamps, and swap permission versus trading availability.
 - A corrective migration adds regression tests and fixes Base58 encoding for byte strings with leading zeroes. This migration is committed to the feature branch but has **not** been applied to the live database.
 - CI now runs the IndependentChain unit tests and captures generated lockfiles plus npm audit JSON as a short-lived artifact. Lockfiles are not yet committed; deterministic `npm ci` remains blocked until the generated lockfiles are reviewed and committed.
+- The current database has 23 recorded migration versions, while the repository contains only a subset of the historical migration files. Migration history must be reconciled before a fresh environment can be considered reproducible. New corrective migrations are committed but have not been applied to the live database.
 - These changes are not yet release evidence. CI, Vercel preview, database migration execution and browser runtime verification remain pending.

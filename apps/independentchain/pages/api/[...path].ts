@@ -4,7 +4,6 @@ import { createApiGuard } from '../../lib/api-guard';
 
 const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xlybzptupdoyjloichhz.supabase.co';
-const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const GOPLUS_TOKEN = process.env.GOPLUS_ACCESS_TOKEN;
 const apiGuard = createApiGuard();
@@ -22,19 +21,19 @@ async function rpc(method: string, params: unknown[] = []) {
 }
 function send(res: NextApiResponse, status: number, data: unknown) { res.status(status).json(data); }
 function validSolana(value: string) { return /^[1-9A-HJ-NP-Za-km-z]{32,100}$/.test(value); }
-async function supabase(path: string, body?: unknown) {
-  if (!KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured on the server.');
-  const r = await fetch(SUPABASE_URL + path, { method: body === undefined ? 'GET' : 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`Supabase HTTP ${r.status}`);
-  return r.json();
-}
-async function supabasePublic(path: string) {
+async function supabasePublic(path: string, body?: unknown) {
   if (!SUPABASE_ANON_KEY) return null;
   const r = await fetch(SUPABASE_URL + path, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(10000),
   });
-  if (!r.ok) throw new Error(`Public Supabase read failed with HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`Public Supabase request failed with HTTP ${r.status}`);
   return r.json();
 }
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -151,10 +150,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return send(res, 200, { status: health === 'ok' ? 'healthy' : 'unavailable', currentSlot: slot, epoch: epoch.epoch, slotIndex: epoch.slotIndex, slotsInEpoch: epoch.slotsInEpoch, epochProgress: epoch.slotsInEpoch ? epoch.slotIndex / epoch.slotsInEpoch * 100 : null, sampleTps: sample?.samplePeriodSecs ? sample.numTransactions / sample.samplePeriodSecs : null, samplePeriodSeconds: sample?.samplePeriodSecs ?? null, sampledTransactions: sample?.numTransactions ?? null, validatorMetrics: { status: Array.isArray(votes?.current) ? 'available' : 'unavailable', currentVoteAccounts: votes?.current?.length ?? null, delinquentVoteAccounts: votes?.delinquent?.length ?? null, currentActivatedStakeSol: total === null ? null : total/1e9, top10StakeSharePct: top10 }, updatedAt: new Date().toISOString(), source: 'Solana public mainnet-beta RPC', caveat: 'TPS is a bounded recent performance sample, not a continuous real-time rate. Vote-account counts are not counts of independent validator operators.' });
     }
     if (route === '/solana/history') {
-      if (!KEY) return send(res,200,{status:'not_configured',points:[],totalObservations:0,windowHours:24,notice:'Supabase server key is not configured.'});
-      const hours = [1,24,168].includes(Number(q.hours)) ? Number(q.hours) : 24;
-      const history = await supabase('/rest/v1/rpc/get_solana_network_history', { p_hours: hours, p_limit: 240 });
-      return send(res, 200, { status: 'available', ...(history as object), windowHours: hours });
+      const hours = [1, 24, 168].includes(Number(q.hours)) ? Number(q.hours) : 24;
+      const history = await supabasePublic('/rest/v1/rpc/get_solana_network_history', {
+        p_hours: hours,
+        p_limit: 240,
+      });
+      if (!history) {
+        return send(res, 200, {
+          status: 'not_configured',
+          points: [],
+          totalObservations: 0,
+          windowHours: hours,
+          notice: 'Supabase public anon key is not configured.',
+        });
+      }
+      const result = history as { points?: unknown[]; totalObservations?: number };
+      return send(res, 200, {
+        status: result.points?.length ? 'available' : 'no_data',
+        ...(history as object),
+        windowHours: hours,
+      });
     }
     if (route === '/research/dapps') {
       const programs = await Promise.all(PROGRAMS.slice(0,2).map(async p => { try { const [account, sigs] = await Promise.all([rpc('getAccountInfo',[p.id,{encoding:'base64',commitment:'confirmed'}]),rpc('getSignaturesForAddress',[p.id,{limit:20,commitment:'confirmed'}])]); return { ...p, executable: (account as any)?.value?.executable === true, owner: (account as any)?.value?.owner ?? null, observedSignatures: Array.isArray(sigs) ? sigs.length : 0, latestObserved: Array.isArray(sigs) ? sigs[0]?.blockTime ?? null : null, status: (account as any)?.value?.executable ? 'verified_on_chain' : 'not_verified' }; } catch { return { ...p, executable: null, owner: null, observedSignatures: null, latestObserved: null, status: 'rpc_unavailable' }; } }));

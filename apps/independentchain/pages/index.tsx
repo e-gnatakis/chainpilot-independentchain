@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, Search, ShieldCheck, Database, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, ShieldCheck, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
 
 type Tab = 'markets' | 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
 const tabs: { id: Tab; label: string; icon: any }[] = [
@@ -14,8 +14,6 @@ const tabs: { id: Tab; label: string; icon: any }[] = [
 ];
 const fmt = (v: any, d = 2) => v === null || v === undefined ? '—' : typeof v === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v) : String(v);
 const short = (v: string) => v ? v.slice(0, 6) + '…' + v.slice(-5) : '—';
-const usd = (v: any, digits = 2) => v === null || v === undefined ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: digits }).format(v);
-const pct = (v: any) => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + fmt(v, 2) + '%';
 
 function Panel({ title, subtitle, children }: any) {
   return <section className="panel"><div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div></div>{children}</section>;
@@ -33,8 +31,7 @@ function SlotHistoryChart({ points }: { points: any[] }) {
   }
   const slots = observations.map((point: any) => Number(point.currentSlot));
   const minSlot = Math.min(...slots);
-  const maxSlot = Math.max(...slots);
-  const range = Math.max(1, maxSlot - minSlot);
+  const maxSlot = Math.max(...slots);  const range = Math.max(1, maxSlot - minSlot);
   const coordinates = slots.map((slot: number, index: number) => ({
     x: 34 + (index / Math.max(1, slots.length - 1)) * 692,
     y: 126 - ((slot - minSlot) / range) * 92
@@ -66,8 +63,6 @@ export default function Home() {
   const [tab, setTab] = useState<Tab>('network');
   const [network, setNetwork] = useState<any>(null);
   const [marketData, setMarketData] = useState<any>(null);
-  const [marketSearch, setMarketSearch] = useState('');
-  const [marketOrder, setMarketOrder] = useState('rank');
   const [history, setHistory] = useState<any>(null);
   const [dapps, setDapps] = useState<any>(null);
   const [ecosystem, setEcosystem] = useState<any>(null);
@@ -152,27 +147,22 @@ export default function Home() {
         {busy && <div className="loading-line">Querying Solana mainnet RPC…</div>}
 
         {tab === 'markets' && <>
-          <div className="intro"><div><span className="eyebrow">00 / DIGITAL ASSET MARKETS</span><h2>Crypto market overview.</h2><p>Market prices, capitalization and trading activity from a disclosed public data provider.</p></div><span className="source-chip">PROVIDER DATA · USD</span></div>
-          {marketData?.accessMode === 'keyless-evaluation' && <div className="market-preview-note"><strong>Preview access only.</strong> This screen is using CoinMarketCap's keyless evaluation API. Configure the free Basic API key as COINMARKETCAP_API_KEY before production; the production endpoint is intentionally disabled without it.</div>}
+          <div className="intro"><div><span className="eyebrow">00 / DIGITAL ASSET MARKETS</span><h2>Independent DEX markets.</h2><p>Pool-level observations derived from verified on-chain accounts. No third-party market rankings, paid feeds or sponsored placement.</p></div><span className="source-chip">ON-CHAIN SOURCES ONLY</span></div>
           <div className="metric-grid market-global">
-            <Metric label="TOTAL MARKET CAP" value={usd(marketData?.global?.marketCapUsd, 0)} note="Provider-reported global market capitalization"/>
-            <Metric label="24H TRADING VOLUME" value={usd(marketData?.global?.volume24hUsd, 0)} note="Reported 24-hour volume"/>
-            <Metric label="BITCOIN DOMINANCE" value={marketData?.global?.bitcoinDominancePct == null ? '—' : fmt(marketData.global.bitcoinDominancePct, 2) + '%'} note="Share of reported market cap"/>
-            <Metric label="MARKET CAP CHANGE · 24H" value={pct(marketData?.global?.marketCapChange24hPct)} note={fmt(marketData?.global?.cryptocurrencies, 0) + ' tracked cryptocurrencies'}/>
+            <Metric label="TRACKED POOLS" value={fmt(marketData?.coverage?.indexedPools,0)} note={`${fmt(marketData?.freshness?.includedPools,0)} fresh · ${fmt(marketData?.freshness?.excludedStalePools,0)} stale`}/>
+            <Metric label="MEDIAN POOL SPOT" value={marketData?.metrics?.medianTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.medianTrackedPoolSpotUsdcPerSol,4)} note="Unweighted · USDC per SOL"/>
+            <Metric label="OBSERVED PRICE RANGE" value={marketData?.metrics?.minimumTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.minimumTrackedPoolSpotUsdcPerSol,2) + ' – $' + fmt(marketData.metrics.maximumTrackedPoolSpotUsdcPerSol,2)} note="Across fresh pools only"/>
+            <Metric label="GLOBAL MARKET CAP" value="—" note="Not independently measured"/>
           </div>
-          <Panel title="Cryptocurrency rankings" subtitle={marketData?.methodology || 'Loading provider market data.'}>
-            <div className="market-toolbar">
-              <div className="market-search"><Search size={16}/><input value={marketSearch} onChange={e => setMarketSearch(e.target.value)} placeholder="Search name or ticker"/></div>
-              <select value={marketOrder} onChange={e => setMarketOrder(e.target.value)} aria-label="Sort market assets"><option value="rank">Sort: Market rank</option><option value="volume">Sort: 24h volume</option></select>
-            </div>
-            <div className="table-wrap market-table-wrap"><table className="market-table"><thead><tr><th>#</th><th>ASSET</th><th>PRICE</th><th>24H</th><th>7D</th><th>MARKET CAP</th><th>24H VOLUME</th></tr></thead><tbody>
-              {[...(marketData?.assets || [])].filter((asset:any) => (asset.name + ' ' + asset.symbol).toLowerCase().includes(marketSearch.toLowerCase())).sort((a:any,b:any) => marketOrder === 'volume' ? (b.volume24hUsd || 0) - (a.volume24hUsd || 0) : a.rank - b.rank).map((asset:any) => <tr key={asset.id}><td className="market-rank">{asset.rank}</td><td><div className="market-asset"><span className="market-coin" aria-label={`${asset.name} logo`}><span className="market-coin-fallback">{asset.symbol.slice(0,1)}</span><img src={asset.logoUrl} alt="" loading="lazy" onError={(e:any) => { e.currentTarget.style.display = "none"; }}/></span><span><strong>{asset.name}</strong><small>{asset.symbol}</small></span></div></td><td className="market-price">{usd(asset.priceUsd, asset.priceUsd < 1 ? 6 : 2)}</td><td className={asset.change24hPct >= 0 ? 'market-positive' : 'market-negative'}>{pct(asset.change24hPct)}</td><td className={asset.change7dPct >= 0 ? 'market-positive' : 'market-negative'}>{pct(asset.change7dPct)}</td><td>{usd(asset.marketCapUsd, 0)}</td><td>{usd(asset.volume24hUsd, 0)}</td></tr>)}
-            </tbody></table></div>
-            {!marketData?.assets?.length && <p className="muted">No market records are available. Refresh to retry the provider request.</p>}
-            <div className="market-footnote"><span>Source: <a href={marketData?.sourceUrl || 'https://coinmarketcap.com/api/'} target="_blank" rel="noreferrer">Data provided by CoinMarketCap</a></span><span>Fetched: {marketData?.sampledAt ? new Date(marketData.sampledAt).toLocaleString() : '—'} · Provider updated: {marketData?.providerUpdatedAt ? new Date(marketData.providerUpdatedAt).toLocaleString() : 'not supplied'}</span></div>
+          <Panel title="Raydium CPMM · SOL/USDC pool monitor" subtitle={marketData?.methodology || 'Waiting for the first native pool observations.'}>
+            {marketData?.dexPools?.length ? <div className="table-wrap"><table><thead><tr><th>Pool address</th><th>Spot (USDC/SOL)</th><th>Net SOL</th><th>Net USDC</th><th>Freshness</th><th>Swap permission</th><th>Pool-state eligibility</th><th>Snapshot slot</th></tr></thead><tbody>
+              {marketData.dexPools.map((p:any)=><tr key={p.pool_address}><td><code>{p.pool_address}</code></td><td>{p.spot_price_usdc_per_sol == null ? '—' : '$' + fmt(p.spot_price_usdc_per_sol,4)}</td><td>{fmt(p.reserve_sol,4)}</td><td>{'$' + fmt(p.reserve_usdc,2)}</td><td>{p.isFutureDated ? 'Future timestamp' : p.isStale ? `Stale · ${fmt(p.observationAgeSeconds / 60, 1)} min` : `${fmt(p.observationAgeSeconds / 60, 1)} min`}</td><td>{p.swap_enabled === true ? 'Permitted' : p.swap_enabled === false ? 'Blocked' : 'Unknown'}</td><td>{p.poolStateEligibility === 'eligible' ? 'Permitted by pool state' : p.poolStateEligibility === 'not_yet_open' ? 'Not yet open' : p.poolStateEligibility === 'disabled' ? 'Blocked by status' : 'Unknown'}</td><td>{fmt(p.slot,0)}</td></tr>)}
+            </tbody></table></div> : <div className="market-preview-note"><strong>{marketData?.status === 'not_configured' ? 'Read-only data access is not configured.' : 'Native pool observations are not available yet.'}</strong><p>No competitor API is used as a fallback. The application leaves unavailable values blank until its own verified observations are available.</p></div>}
+            <div className="market-footnote"><span>Source: {marketData?.source || 'IndependentChain native data engine'}</span><span>Latest observation: {marketData?.latestObservedAt ? new Date(marketData.latestObservedAt).toLocaleString() : '—'}</span><span>Aggregate includes fresh pools only; stale pools are excluded.</span><span>{marketData?.snapshotConsistency || 'Per-pool snapshot slots are shown in the table.'}</span></div>
+            <p className="muted">Coverage is currently limited to Raydium CPMM WSOL/USDC pools. Pool reserve ratios are not a market-wide SOL price, total DEX liquidity, trading volume, market capitalization or TVL. Global volume and market cap remain unavailable.</p>
           </Panel>
         </>}
-\n        {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>
+        {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>
           <div className="metric-grid">
             <Metric label="CLUSTER HEALTH" value={network?.status === 'healthy' ? 'Operational' : network?.status || 'Loading'} note="getHealth response"/>
             <Metric label="CONFIRMED SLOT" value={fmt(network?.currentSlot, 0)} note="getSlot · confirmed"/>
@@ -191,9 +181,9 @@ export default function Home() {
 
         {tab === 'dapps' && <><div className="intro"><div><span className="eyebrow">02 / DAPP INTELLIGENCE</span><h2>Program-level activity, sampled.</h2><p>Curated program registry with on-chain executable checks and recent address-signature observations.</p></div><span className="beta-chip">BETA · LIMITED COVERAGE</span></div>
           <div className="cards">{(dapps?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category} <span className={p.executable ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="OBSERVED SIGNATURES" value={fmt(p.observedSignatures, 0)} note="Latest 20 returned"/><Metric label="EXECUTABLE" value={p.executable === null ? 'Unknown' : p.executable ? 'Yes' : 'No'} note="Account metadata"/></div>{p.latestObserved && <small>Latest returned block time: {new Date(p.latestObserved * 1000).toLocaleString()}</small>}</article>)}</div>
-          <Panel title="Protocol ecosystem directory" subtitle={ecosystem?.methodology || 'Loading provider directory.'}>
+          <Panel title="Protocol ecosystem directory" subtitle={ecosystem?.methodology || 'Independent protocol indexing is under development.'}>
             <div className="table-wrap"><table><thead><tr><th>Protocol</th><th>Category</th><th>Chains</th><th>TVL (USD)</th><th>24h</th><th>7d</th></tr></thead><tbody>{(ecosystem?.protocols || []).slice(0,40).map((p:any)=><tr key={p.id || p.slug}><td><strong>{p.name}</strong>{p.url && <div><a href={p.url} target="_blank" rel="noreferrer">Official site <ExternalLink size={11}/></a></div>}</td><td>{p.category}</td><td>{(p.chains||[]).slice(0,3).join(', ')}{(p.chains||[]).length>3?'…':''}</td><td>{fmt(p.tvlUsd,0)}</td><td>{p.change1d==null?'—':fmt(p.change1d,2)+'%'}</td><td>{p.change7d==null?'—':fmt(p.change7d,2)+'%'}</td></tr>)}</tbody></table></div>
-            <p className="muted">Showing up to 40 of {fmt(ecosystem?.count,0)} returned protocols. Rankings are sorted by provider-reported TVL, not editorial endorsement.</p>
+            <p className="muted">No third-party protocol rankings are displayed. Protocol coverage will appear after our own registry and on-chain measurements are validated.</p>
           </Panel>
           <Panel title="Coverage & methodology" subtitle={dapps?.methodology || 'Data will appear after the first successful RPC query.'}><p className="muted">Registry is curated, not exhaustive. A program signature count is not the number of successful calls, users, or total transactions. Program IDs and executable status are checked against mainnet.</p></Panel>
         </>}
@@ -213,7 +203,7 @@ export default function Home() {
           <div className="cards">{(protocols?.programs || []).map((p: any) => <article className="result-card" key={p.id}><div className="card-kicker">{p.category}<span className={p.status === 'available' ? 'status-good' : 'status-warn'}>{p.status}</span></div><h3>{p.name}</h3><code>{p.id}</code><div className="metric-grid compact"><Metric label="SIGNATURES RETURNED" value={fmt(p.observedSignatures, 0)} note="Latest 12 requested"/><Metric label="TX INSPECTED" value={fmt(p.inspectedTransactions, 0)} note="Up to 6 per program"/><Metric label="SUCCESSFUL TX" value={fmt(p.successfulTransactions, 0)} note="Within fetched sample"/><Metric label="SAMPLED FEES" value={p.sampledFeesSol == null ? '—' : fmt(p.sampledFeesSol, 6) + ' SOL'} note="Fetched transaction fees"/><Metric label="FEE PAYERS" value={fmt(p.distinctSampledFeePayers, 0)} note="Distinct sampled fee-payer addresses"/></div></article>)}</div>
           <Panel title="Historical DeFi TVL observations" subtitle={tvl?.methodology || 'Loading stored observations.'}>
             <div className="rows">{(tvl?.observations || []).slice(0,20).map((o:any,i:number)=><div className="data-row" key={i}><span>{o.network}</span><strong>${fmt(Number(o.tvl_usd),0)}</strong><small>{o.observed_at ? new Date(o.observed_at).toLocaleString() : '—'}</small></div>)}</div>
-            <p className="muted">Latest 20 stored observations from our existing ingestion pipeline. Provider methodology and timestamp are retained.</p>
+            <p className="muted">Third-party aggregator history is withheld. Future TVL values must be reconstructed from protocol contract balances and independently documented token prices.</p>
           </Panel>
           <Panel title="What these numbers do not mean" subtitle={protocols?.methodology || 'Awaiting RPC sample.'}><p className="muted">This beta does not claim protocol revenue, TVL, market share, complete transaction volume or unique humans. Fees are transaction network fees in the inspected sample, not protocol revenue. Program-address signature queries can return transactions that only reference a program.</p></Panel>
         </>}

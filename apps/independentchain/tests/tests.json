@@ -1,23 +1,24 @@
 [
   {
-    "name": "Load market overview and searchable asset rankings",
+    "name": "Native Raydium SOL/USDC pool monitor",
     "sanity": true,
     "viewport": "desktop",
     "covers": [
-      "global crypto market metrics",
-      "asset rankings",
-      "market search",
-      "source attribution",
-      "provider freshness disclosure"
+      "direct Solana RPC pool discovery",
+      "Raydium CPMM account validation",
+      "vault reserve price calculation",
+      "RLS-protected public read view",
+      "no competitor market aggregators",
+      "explicit partial coverage"
     ],
-    "description": "Loads the public preview market feed and verifies the CoinMarketCap-style market table clearly identifies its provider and preview-only access mode.",
+    "description": "Verifies the market page reads the native Raydium CPMM WSOL/USDC dataset, displays pool-level reserve ratios and does not present pair-specific observations as global market metrics.",
     "steps": [
       "Open Market Overview",
-      "Wait for global metrics and top asset listings",
-      "Search for BTC or Bitcoin",
-      "Inspect the provider attribution, source update timestamp and preview access notice"
+      "Wait for the native pool index response",
+      "Inspect pool addresses, reserve ratios, reserve balances, swap status and snapshot slots",
+      "Confirm global market cap and volume remain unavailable"
     ],
-    "expected": "Global metrics and ranked assets are shown from the preview feed, search filters the table, and the UI clearly attributes CoinMarketCap while warning that production requires the authenticated Basic API key."
+    "expected": "The page displays the currently indexed Raydium CPMM WSOL/USDC pools and their pool-level spot reserve ratios from finalized on-chain observations. It labels the dataset as pair-specific and partial, shows no CoinMarketCap/CoinGecko/DeFiLlama/other aggregator rankings, and leaves global market capitalization and total trading volume unavailable."
   },
   {
     "name": "Load live network observations",
@@ -101,5 +102,27 @@
       "Open On-chain Tools and inspect the responsive layout"
     ],
     "expected": "The API rejects malformed addresses with a visible error and the interface remains readable without horizontal overflow."
+  },
+  {
+    "name": "Market observation freshness and trading availability",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "per-pool observation age",
+      "stale observation exclusion",
+      "partial coverage counts",
+      "swap permission",
+      "pool opening time",
+      "unknown status handling"
+    ],
+    "description": "Verifies stale pool observations remain visible as stale evidence but are excluded from current aggregate metrics, and that trading availability is not inferred from the swap-disable bit alone.",
+    "steps": [
+      "Open Market Overview",
+      "Inspect per-pool freshness age and stale markers",
+      "Confirm stale pools are excluded from median and range metrics",
+      "Check swap permission and trading availability independently",
+      "Confirm unknown states display Unknown rather than Disabled"
+    ],
+    "expected": "The API reports fresh, stale and total pool counts; no stale observation contributes to current aggregates; swap permission is shown separately from trading availability; unknown states are not presented as disabled."
   }
 ]

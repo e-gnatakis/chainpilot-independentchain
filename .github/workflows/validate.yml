@@ -5,19 +5,54 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install IndependentChain dependencies
+        working-directory: apps/independentchain
+        run: npm ci
+      - name: Capture IndependentChain npm audit
+        working-directory: apps/independentchain
+        run: npm audit --json > npm-audit.json || true
+      - name: Install ChainPilot dependencies
+        working-directory: apps/chainpilot
+        run: npm ci
+      - name: Capture ChainPilot npm audit
+        working-directory: apps/chainpilot
+        run: npm audit --json > npm-audit.json || true
+      - name: Upload npm audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-reports
+          retention-days: 7
+          path: |
+            apps/independentchain/npm-audit.json
+            apps/chainpilot/npm-audit.json
+
   independentchain:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/independentchain
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
-          cache-dependency-path: apps/independentchain/package.json
-      - run: npm install
+          cache-dependency-path: apps/independentchain/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - name: Run ESLint with pinned TypeScript tooling
+        run: npx --yes --package=eslint@9.39.1 --package=@typescript-eslint/parser@8.48.1 --package=@typescript-eslint/eslint-plugin@8.48.1 -c 'ESLINT_USE_FLAT_CONFIG=false NODE_PATH="$(dirname "$(dirname "$(command -v eslint)")")" eslint . --ext .js,.jsx,.ts,.tsx --resolve-plugins-relative-to "$(dirname "$(dirname "$(command -v eslint)")")"'
+      - run: npm test
       - run: npm run build
       - run: npm run typecheck
   chainpilot:
@@ -26,12 +61,13 @@ jobs:
       run:
         working-directory: apps/chainpilot
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
-          cache-dependency-path: apps/chainpilot/package.json
-      - run: npm install
+          cache-dependency-path: apps/chainpilot/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm run build
       - run: npm run typecheck

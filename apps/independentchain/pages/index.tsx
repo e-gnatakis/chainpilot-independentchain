@@ -153,7 +153,7 @@ export default function Home() {
           <div className="metric-grid market-global">
             <Metric label="TRACKED POOLS" value={fmt(marketData?.coverage?.indexedPools,0)} note={`${fmt(marketData?.freshness?.includedPools,0)} fresh · ${fmt(marketData?.freshness?.excludedStalePools,0)} stale`}/>
             <Metric label="MEDIAN POOL SPOT" value={marketData?.metrics?.medianTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.medianTrackedPoolSpotUsdcPerSol,4)} note="Unweighted · USDC per SOL"/>
-            <Metric label="OBSERVED PRICE RANGE" value={marketData?.metrics?.minimumTrackedPoolSpotUsdcPerSol == null ? '—' : '
+            <Metric label="OBSERVED PRICE RANGE" value={marketData?.metrics?.minimumTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.minimumTrackedPoolSpotUsdcPerSol,2) + ' – $' + fmt(marketData.metrics.maximumTrackedPoolSpotUsdcPerSol,2)} note="Across fresh pools only"/>
             <Metric label="GLOBAL MARKET CAP" value="—" note="Not independently measured"/>
           </div>
           <Panel title="Raydium CPMM · SOL/USDC pool monitor" subtitle={marketData?.methodology || 'Waiting for the first native pool observations.'}>

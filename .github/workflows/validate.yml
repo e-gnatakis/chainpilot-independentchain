@@ -6,59 +6,35 @@ on:
   workflow_dispatch:
 jobs:
   dependency-audit:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
-          persist-credentials: true
-      - name: Sync latest PR head
-        run: |
-          git fetch origin "refs/heads/${GITHUB_HEAD_REF}:refs/remotes/origin/${GITHUB_HEAD_REF}"
-          git reset --hard "origin/${GITHUB_HEAD_REF}"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate IndependentChain lockfile
+      - name: Install IndependentChain dependencies
         working-directory: apps/independentchain
-        run: npm install --package-lock-only --ignore-scripts --no-audit
+        run: npm ci
       - name: Capture IndependentChain npm audit
         working-directory: apps/independentchain
         run: npm audit --json > npm-audit.json || true
-      - name: Generate ChainPilot lockfile
+      - name: Install ChainPilot dependencies
         working-directory: apps/chainpilot
-        run: npm install --package-lock-only --ignore-scripts --no-audit
+        run: npm ci
       - name: Capture ChainPilot npm audit
         working-directory: apps/chainpilot
         run: npm audit --json > npm-audit.json || true
-      - name: Upload generated lockfiles and audit reports
+      - name: Upload npm audit reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dependency-audit-and-lockfiles
+          name: dependency-audit-reports
           retention-days: 7
           path: |
-            apps/independentchain/package-lock.json
             apps/independentchain/npm-audit.json
-            apps/chainpilot/package-lock.json
             apps/chainpilot/npm-audit.json
-      - name: Commit generated lockfiles
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/independentchain/package-lock.json apps/chainpilot/package-lock.json
-          if git diff --cached --quiet; then
-            echo "Lockfiles are already current."
-            exit 0
-          fi
-          git commit -m "chore: add reproducible npm lockfiles"
-          git fetch origin "refs/heads/${GITHUB_HEAD_REF}:refs/remotes/origin/${GITHUB_HEAD_REF}"
-          git rebase "origin/${GITHUB_HEAD_REF}"
-          git push origin "HEAD:${GITHUB_HEAD_REF}"
 
   independentchain:
     runs-on: ubuntu-latest

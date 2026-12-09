@@ -22,7 +22,7 @@ async function rpc(method: string, params: unknown[] = []) {
 function send(res: NextApiResponse, status: number, data: unknown) { res.status(status).json(data); }
 function validSolana(value: string) { return /^[1-9A-HJ-NP-Za-km-z]{32,100}$/.test(value); }
 async function supabasePublic(path: string, body?: unknown) {
-  if (!SUPABASE_ANON_KEY) return null;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
   const r = await fetch(SUPABASE_URL + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
@@ -151,10 +151,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (route === '/solana/history') {
       const hours = [1, 24, 168].includes(Number(q.hours)) ? Number(q.hours) : 24;
-      const history = await supabasePublic('/rest/v1/rpc/get_solana_network_history', {
-        p_hours: hours,
-        p_limit: 240,
-      });
+      let history: unknown;
+      try {
+        history = await supabasePublic('/rest/v1/rpc/get_solana_network_history', {
+          p_hours: hours,
+          p_limit: 240,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (/HTTP (401|403|404)\\b/.test(message)) {
+          return send(res, 200, {
+            status: 'unavailable',
+            points: [],
+            totalObservations: 0,
+            windowHours: hours,
+            notice: 'The bounded read-only Solana history RPC is not enabled for public access.',
+          });
+        }
+        throw error;
+      }
       if (!history) {
         return send(res, 200, {
           status: 'not_configured',

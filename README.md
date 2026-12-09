@@ -4,13 +4,13 @@ Private development workspace for two separate Web3 products. AppDeploy remains 
 
 ## IndependentChain
 
-Evidence-first crypto and on-chain intelligence.
+Evidence-first crypto and on-chain intelligence. The public market and protocol analytics surfaces are being migrated to an IndependentChain-owned data engine. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama, DEX Screener, GeckoTerminal or comparable market-data aggregator is a production dependency. No sponsored rankings, boosts or paid placement are used.
 
 Current portable beta implementation:
 - Live Solana network health, confirmed slot, epoch and bounded recent-performance sample.
 - Stored Solana history and DeFi TVL observations through the existing Supabase `ic` schema (requires server-side Supabase configuration).
 - Solana dApp program observations for a small curated registry.
-- DeFiLlama public protocol directory with provider-reported TVL, chain coverage and 1d/7d changes.
+- Native protocol directory and contract-derived TVL are not yet available; third-party aggregator outputs are intentionally withheld.
 - Token mint, wallet, address and transaction inspection through public Solana RPC.
 - A dedicated scam-intelligence workspace that currently reports that a curated incident feed is not connected. It must not imply an empty feed means no scams exist.
 
@@ -18,8 +18,14 @@ Important metric caveats:
 - Recent-performance sample TPS is not continuous real-time TPS.
 - Vote accounts are not independent validator operators.
 - Program-address signature counts are bounded samples, not protocol users or full transaction volume.
-- DeFiLlama TVL is provider-reported, not proof of protocol safety or revenue.
+- Market-wide prices, market capitalization, DEX volume and protocol TVL are not yet published until IndependentChain's own collectors can verify and reproduce them.
+- Historical third-party market/TVL records remain internal for provenance and are not exposed as native IndependentChain metrics.
 - Scam allegations require attributable evidence, source links, timestamps and confidence labels.
+
+Market data status:
+- `/api/market/overview` returns `indexer_pending` until native pool observations exist.
+- `/api/research/ecosystem` and `/api/research/tvl` withhold third-party aggregator outputs pending native indexing.
+- CoinGecko, CoinPaprika and DeFiLlama collection schedules were disabled; EVM RPC telemetry remains active.
 
 Server environment:
 - `SUPABASE_URL` (defaults to the existing project URL)

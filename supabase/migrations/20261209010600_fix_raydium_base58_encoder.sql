@@ -69,6 +69,18 @@ begin
   if ic.base58_encode(decode('0001', 'hex')) <> '12' then
     raise exception 'Base58 single nonzero byte regression';
   end if;
+  if ic.base58_encode(decode('069b8857feab8184fb687f634618c035dac439dc1aeb3b5598a0f00000000001', 'hex'))
+     <> 'So11111111111111111111111111111111111111112' then
+    raise exception 'Base58 wrapped SOL mint regression';
+  end if;
+  if ic.base58_encode(decode('c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d61', 'hex'))
+     <> 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' then
+    raise exception 'Base58 USDC mint regression';
+  end if;
+  if ic.base58_encode(decode('06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9', 'hex'))
+     <> 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' then
+    raise exception 'Base58 SPL Token program regression';
+  end if;
 end;
 $$;
 

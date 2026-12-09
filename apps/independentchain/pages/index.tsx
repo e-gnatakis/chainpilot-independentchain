@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, ShieldCheck, Database, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Activity, Blocks, Wallet, Layers3, Wrench, RefreshCw, ShieldCheck, ExternalLink, AlertTriangle, TrendingUp } from 'lucide-react';
 
 type Tab = 'markets' | 'network' | 'dapps' | 'tokens' | 'defi' | 'tools' | 'scams';
 const tabs: { id: Tab; label: string; icon: any }[] = [

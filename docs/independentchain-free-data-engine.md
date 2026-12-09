@@ -80,7 +80,7 @@ Do not initially ingest every swap or every account on Solana. That requires an 
 
 ## 6. Market Overview replacement
 
-The legacy portable API route previously used CoinMarketCap for global market overview and top-50 rankings. That request has been removed; the endpoint now reports that native indexing is pending.
+The current `/market/overview` route reads the IndependentChain-owned Raydium CPMM WSOL/USDC pool index. It returns partial, pair-specific reserve-derived spot observations with per-pool freshness and pool-state eligibility; it does not report global market capitalization, a market-wide SOL price, total trading volume, or full DEX coverage.
 
 Replace it in stages, without mislabelling DEX data as the entire cryptocurrency market:
 - Keep a Global Market Snapshot only if a free source permits the intended use; otherwise show unavailable rather than inventing or extrapolating global market capitalization.
@@ -161,12 +161,12 @@ Gate: UI values reconcile to stored observations and source methodology.
 ## 11. Current known repository facts
 
 - Active Vercel catch-all API route: apps/independentchain/pages/api/[...path].ts.
-- The legacy /market/overview endpoint previously used CoinMarketCap; the active branch now returns an explicit native-indexer-pending response.
-- The legacy /research/ecosystem endpoint previously called DeFiLlama; the active branch now returns an explicit native-indexer-pending response.
+- The active `/market/overview` endpoint now returns the native Raydium CPMM WSOL/USDC dataset. It reports partial coverage and explicit methodology rather than a global market snapshot.
+- The legacy `/research/ecosystem` endpoint previously called DeFiLlama; the active branch now returns an explicit native-indexer-pending response.
 - On 2026-12-09, CoinGecko global, CoinPaprika top-tickers and DeFiLlama protocol-catalogue cron jobs were disabled. The mixed EVM telemetry collector was rewritten and executed successfully for six EVM networks without querying DeFiLlama. CoinGecko coin-markets and DeFiLlama chain-TVL sources are marked non-primary; historical rows are retained but not exposed as native metrics. Solana telemetry and EVM network telemetry continue through public RPC sources.
 - A live database audit on 2026-12-08 observed 47 successful CoinGecko global runs out of 48 in the previous 24 hours; CoinPaprika had 96/96 successful runs and wrote 1,920 ticker observations; DeFiLlama chain TVL had 96/96 successful runs and wrote 672 observations; DeFiLlama protocol catalogue had 24/24 successful runs and wrote 2,400 observations. These are ingestion-run records, not independent validation of provider data accuracy.
 - The legacy CoinGecko coin-markets collector remains in the database but is unscheduled and marked non-primary. Do not call it.
-- Raydium CPMM WSOL/USDC collector is active. The live RPC scan currently discovers 14 pools; repeated collector runs have succeeded and the public read-only view exposes only the Raydium dataset.
+- Raydium CPMM WSOL/USDC collector is active. The live RPC scan currently discovers 14 pools. The current 14-pool set fits in one 42-account `getMultipleAccounts` request; the pending batching migration groups up to 33 pools (99 accounts) per request for future growth. The public read-only view exposes only the Raydium dataset.
 - Orca Whirlpools collector was paused and removed after review of its current license restrictions for competing platforms; prior test observations remain private and non-primary.
 - Current Raydium data does not include swap volume, transaction counts, full TVL, or total market coverage. Do not infer these from pool reserve snapshots.
 - Solana network telemetry reads from the public Solana RPC.
@@ -184,25 +184,25 @@ IndependentChain may claim it operates an independent data engine only when coll
 Until then, use precise labels such as provider-reported, sampled, experimental, or not configured.
 ## 13. Implementation update — 2026-12-09
 
-- Removed the CoinMarketCap runtime request from `/market/overview`; the endpoint now reports `indexer_pending` and returns no fabricated market values.
+- Removed the CoinMarketCap runtime request from `/market/overview`; the endpoint now returns native Raydium CPMM WSOL/USDC observations and labels its partial coverage. Global market metrics remain unavailable.
 - Removed the DeFiLlama protocol-catalogue runtime request from `/research/ecosystem`.
 - Withheld legacy third-party TVL observations from the public `/research/tvl` endpoint.
-- Replaced the market UI with an explicit native-indexer-pending state; no global market cap, provider rankings, boosts or sponsored placement are shown.
+- Replaced the pending market UI with the native Raydium pool dataset, including reserve-derived spot prices, per-pool freshness, pool-state eligibility and source slots. No global market cap, provider rankings, boosts or sponsored placement are shown.
 - Disabled the CoinGecko global, CoinPaprika top-markets and DeFiLlama protocol-catalogue cron jobs in the existing Supabase project.
 - Replaced the mixed multi-chain collector with an EVM-RPC-only collector. A manual run succeeded for Ethereum, Base, Arbitrum, Optimism, BNB Chain and Polygon (6/6) on 2026-12-09.
 - Historical third-party records remain stored for audit/provenance only; they are not public IndependentChain market or TVL output.
-- This is dependency removal and telemetry preservation, not completion of the DEX indexer. Native pool discovery, swap parsing, pool observation persistence and the 24-hour validation gate remain outstanding.
+- Native pool discovery and pool-observation persistence are implemented for the tracked Raydium CPMM WSOL/USDC pair. Swap-event parsing, volume methodology, broader pool/protocol coverage, and the 24-hour reliability gate remain outstanding.
 
 ## 13. Implementation update — 2026-12-09
 
 - Disabled all scheduled CoinGecko, CoinPaprika and DeFiLlama collection jobs; those source records remain internal historical provenance only.
 - Replaced the mixed EVM telemetry collector with direct RPC-only collection across six EVM networks.
 - Removed CoinMarketCap, DeFiLlama protocol catalogue and third-party TVL outputs from the public API.
-- Implemented and scheduled the Raydium CPMM WSOL/USDC pool collector using direct public Solana RPC. It currently discovers 14 pools and writes pool/vault observations at a common finalized snapshot every 15 minutes.
+- Implemented and scheduled the Raydium CPMM WSOL/USDC pool collector using direct public Solana RPC. It currently discovers 14 pools and writes pool/vault observations every 15 minutes. Each pool and its two vaults share a finalized snapshot; after the pending batching migration, different batches may have different slots, which the API reports.
 - Added a narrowly scoped RLS-protected public view for the Raydium pool dataset. No service-role key is exposed to the browser.
 - Market API now returns a partial, pair-specific dataset and explicit methodology; global market cap, total volume and full DEX coverage remain unavailable.
 - Orca prototype collection was paused and removed pending legal review of the current Orca License, which restricts use by competing platforms. No Orca source/SDK is a production dependency.
-- Remaining work: historical swap parsing, volume methodology, broader Raydium pool coverage, a second permissively licensed adapter, token metadata verification, and a 24-hour source-health/consistency window.
+- Remaining work: historical swap parsing, defensible volume methodology, broader Raydium pool coverage, a second permissively licensed adapter, token metadata verification, and a 24-hour source-health/consistency window.
 
 
 ## 14. Audit hardening update — 2026-12-09
@@ -212,11 +212,11 @@ Until then, use precise labels such as provider-reported, sampled, experimental,
 - Each returned pool includes `observationAgeSeconds`, `isStale`, `isFutureDated`, `poolStateEligibleForSwap` and `poolStateEligibility`. Pool-state eligibility combines the swap-disable bit with the opening time; it is not a guarantee that a transaction will execute.
 - Wallet, address, transaction and other non-public lookup routes now use `private, no-store` caching. Only explicitly public aggregate routes receive shared cache headers.
 - Public API error responses no longer echo raw upstream exception messages; details are logged server-side.
-- A deterministic market-freshness helper and Node built-in tests cover freshness boundaries, stale exclusion, invalid timestamps, and swap permission versus trading availability.
-- A corrective migration adds regression tests and fixes Base58 encoding for byte strings with leading zeroes. This migration is committed to the feature branch but has **not** been applied to the live database.
-- CI now runs the IndependentChain unit tests and captures generated lockfiles plus npm audit JSON as a short-lived artifact. Lockfiles are not yet committed; deterministic `npm ci` remains blocked until the generated lockfiles are reviewed and committed.
+- A deterministic market-freshness helper and Node built-in tests cover freshness boundaries, stale exclusion, invalid timestamps, and swap permission versus pool-state eligibility. Missing or malformed `open_time` is classified as unknown, not eligible. A verified 637-byte mainnet Raydium PoolState fixture now tests the discriminator, mints, vaults, token programs, decimals, status, open-time and fee offsets.
+- A corrective migration fixes Base58 encoding for byte strings with leading zeroes and includes regression checks for the WSOL, USDC and SPL Token program public keys. It is committed to the feature branch but has **not** been applied to the live database; the actual live function still returns `12` instead of `121` for bytes `00 3a`.
+- Both application lockfiles are committed. IndependentChain and ChainPilot `npm ci` and `npm audit --audit-level=moderate` have passed in GitHub Actions with zero reported vulnerabilities. CI now includes Node tests, TypeScript validation, production builds and a pinned ESLint step; the current ESLint configuration is being validated after the first lint attempt exposed existing `any` and CommonJS patterns.
 - The current database has 23 recorded migration versions, while the repository contains only a subset of the historical migration files. Migration history must be reconciled before a fresh environment can be considered reproducible. New corrective migrations are committed but have not been applied to the live database.
-- These changes are not yet release evidence. CI, Vercel preview, database migration execution and browser runtime verification remain pending.
+- These changes are not yet release evidence. The latest GitHub Actions run is still being validated. Vercel reports a 24-hour build-rate limit for the current PR head; the last READY preview is from the earlier `4f29074d21096778eba7b1943ed9ba3f8c044ace` commit and does not contain subsequent fixes. Corrective database migrations and browser-level runtime verification remain pending.
 
 
 ### Migration reconciliation blocker
@@ -253,13 +253,13 @@ This is not safe to repair by inventing no-op migration files or replaying conso
 
 The connected Supabase project was inspected without changing schema, data, grants, or schedules.
 
-- The live `ic.base58_encode(bytea)` still contains the legacy trailing-`1` trim. A deterministic read-only check returned `12` for bytes `00 3a`, while the correct Base58 result is `121`. This confirms the Base58 corrective migration is not active in the database. It does not by itself prove that any specific stored pool record is corrupt.
+- The live `ic.base58_encode(bytea)` still contains the legacy trailing-`1` trim. A deterministic read-only check returned `12` for bytes `00 3a`, while the correct Base58 result is `121`. This confirms the Base58 corrective migration is not active in the database. The feature branch now includes regression checks against known WSOL, USDC and SPL Token program public keys. This does not by itself prove that any specific stored pool record is corrupt.
 - The live `ic.rpc_json(text,text,jsonb)` does not currently contain the bounded timeout/retry implementation from the pending migration.
-- The live `ic.collect_raydium_cpmm_sol_usdc_pools()` still uses a single `getMultipleAccounts` request rather than the pending 33-pool/99-account batching implementation. The current 14-pool sample fits within the 100-account RPC limit, but the live collector would exceed it once the discovered set grows beyond 33 pools.
-- The live Raydium cron is active every 15 minutes. The nine recorded runs from 01:00 through 03:00 UTC on 2026-12-09 all succeeded. This is approximately two hours of evidence, not a 24-hour reliability test.
+- The live `ic.collect_raydium_cpmm_sol_usdc_pools()` still uses a single `getMultipleAccounts` request rather than the pending 33-pool/99-account batching implementation. The current 14-pool sample uses 42 accounts and fits within the 100-account RPC limit; a future sample larger than 33 pools would exceed the limit without batching.
+- The live Raydium cron is active every 15 minutes. Ten recorded runs from 01:00 through 03:15 UTC on 2026-12-09 succeeded, collecting 14 observations per run at a finalized snapshot. This is approximately 2 hours 15 minutes of evidence, not a 24-hour reliability test. The database currently contains 240 DEX observations across 16 distinct slots; 22 old Orca pool rows remain stored but are not part of the public Raydium view.
 - The new corrective migrations `20261209010600`, `20261209010800` and `20261209010900` are present in the feature branch but are not recorded in the live migration ledger.
 
-These findings reinforce the migration-reconciliation blocker above. Do not apply the corrective migrations through a bulk push or replay the consolidated historical migrations until the live schema and migration ledger have been reconciled. A production database change requires explicit owner authorization.
+These findings reinforce the migration-reconciliation blocker above. Do not apply the corrective migrations through a bulk push or replay the consolidated historical migrations until the live schema and migration ledger have been reconciled. A production database change requires explicit owner authorization. The GitHub API also reports both `main` and the feature branch as unprotected; branch protection and required PR checks must be enabled by a repository administrator before release. The connected GitHub integration does not expose a branch-protection write action.
 
 ### API abuse controls
 

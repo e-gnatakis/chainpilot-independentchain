@@ -1,0 +1,51 @@
+function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 60) {
+  const enrichedRows = rows.map((pool) => {
+    const observedAtMs = Date.parse(String(pool.observed_at || ''));
+    const ageSeconds = Number.isFinite(observedAtMs)
+      ? Math.max(0, Math.floor((nowMs - observedAtMs) / 1000))
+      : null;
+    const isStale = ageSeconds === null || ageSeconds > maxAgeSeconds;
+    const openAtMs = pool.pool_open_at ? Date.parse(String(pool.pool_open_at)) : null;
+    const tradingAvailable = pool.swap_enabled === true
+      ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
+      : pool.swap_enabled === false ? false : null;
+
+    return { ...pool, observationAgeSeconds: ageSeconds, isStale, tradingAvailable };
+  });
+  const freshRows = enrichedRows.filter((pool) => !pool.isStale);
+  const staleRows = enrichedRows.filter((pool) => pool.isStale);
+  const prices = freshRows
+    .map((pool) => Number(pool.spot_price_usdc_per_sol))
+    .filter((price) => Number.isFinite(price) && price > 0)
+    .sort((a, b) => a - b);
+  const middle = Math.floor(prices.length / 2);
+  const medianPrice = prices.length
+    ? prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2
+    : null;
+  const latestFreshAt = freshRows.reduce(
+    (latest, pool) => !latest || String(pool.observed_at) > latest ? String(pool.observed_at) : latest,
+    null
+  );
+  const latestObservedAt = enrichedRows.reduce(
+    (latest, pool) => !latest || String(pool.observed_at) > latest ? String(pool.observed_at) : latest,
+    null
+  );
+  const latestFreshSlot = freshRows.reduce(
+    (latest, pool) => Math.max(latest, Number(pool.slot) || 0),
+    0
+  ) || null;
+
+  return {
+    enrichedRows,
+    freshRows,
+    staleRows,
+    prices,
+    medianPrice,
+    latestFreshAt,
+    latestObservedAt,
+    latestFreshSlot,
+    maxObservationAgeSeconds: maxAgeSeconds,
+  };
+}
+
+module.exports = { enrichPoolObservations };

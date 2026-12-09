@@ -50,12 +50,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     : typeof forwardedFor === 'string'
       ? forwardedFor.split(',')[0]
       : '';
-  const clientIp = forwardedIp.trim() || req.socket.remoteAddress || 'unknown';
+  const clientIp = String(forwardedIp || '').trim() || req.socket.remoteAddress || 'unknown';
   const requestGuard = apiGuard.check(route, clientIp);
   if (requestGuard.limit !== null) {
     res.setHeader('RateLimit-Limit', String(requestGuard.limit));
     res.setHeader('RateLimit-Remaining', String(requestGuard.remaining));
-    res.setHeader('RateLimit-Reset', String(Math.ceil((requestGuard.resetAt || Date.now()) / 1000)));
+    res.setHeader('RateLimit-Reset', String(Math.max(0, Math.ceil(((requestGuard.resetAt || Date.now()) - Date.now()) / 1000))));
   }
   if (!requestGuard.allowed) {
     res.setHeader('Retry-After', String(requestGuard.retryAfterSeconds));

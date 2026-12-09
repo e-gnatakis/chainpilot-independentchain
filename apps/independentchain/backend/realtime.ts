@@ -4,7 +4,9 @@ export const realtime = async (event: any) => {
   let msg: any = {};
   try {
     msg = JSON.parse(event.body || '{}');
-  } catch {}
+  } catch {
+    // Ignore malformed optional realtime payloads; do not trigger retry loops.
+  }
 
   if (msg.type === 'system.connected') {
     return { statusCode: 200 };

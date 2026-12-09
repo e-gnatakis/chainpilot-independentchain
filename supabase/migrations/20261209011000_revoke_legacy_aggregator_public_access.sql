@@ -3,7 +3,6 @@
 -- The native Raydium pool index remains publicly readable through its own
 -- security-invoker view and narrowly scoped RLS policies.
 
-begin;
 
 revoke all privileges on table
   public.coin_market_observations,
@@ -69,4 +68,3 @@ begin
 end;
 $$;
 
-commit;

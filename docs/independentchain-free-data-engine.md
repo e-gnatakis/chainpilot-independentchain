@@ -203,3 +203,16 @@ Until then, use precise labels such as provider-reported, sampled, experimental,
 - Market API now returns a partial, pair-specific dataset and explicit methodology; global market cap, total volume and full DEX coverage remain unavailable.
 - Orca prototype collection was paused and removed pending legal review of the current Orca License, which restricts use by competing platforms. No Orca source/SDK is a production dependency.
 - Remaining work: historical swap parsing, volume methodology, broader Raydium pool coverage, a second permissively licensed adapter, token metadata verification, and a 24-hour source-health/consistency window.
+
+
+## 14. Audit hardening update — 2026-12-09
+
+- The market API now calculates observation age per pool using a 30-minute freshness threshold. Missing or older observations are marked stale and excluded from current median/minimum/maximum calculations.
+- The API reports included, excluded-stale and total indexed pool counts. If no fresh observations remain, it reports `stale_data` and leaves current aggregates unavailable.
+- Each returned pool includes `observationAgeSeconds`, `isStale` and `tradingAvailable`. The latter combines the on-chain swap-permission bit with the pool opening time; it is not inferred from the swap bit alone.
+- Wallet, address, transaction and other non-public lookup routes now use `private, no-store` caching. Only explicitly public aggregate routes receive shared cache headers.
+- Public API error responses no longer echo raw upstream exception messages; details are logged server-side.
+- A deterministic market-freshness helper and Node built-in tests cover freshness boundaries, stale exclusion, invalid timestamps, and swap permission versus trading availability.
+- A corrective migration adds regression tests and fixes Base58 encoding for byte strings with leading zeroes. This migration is committed to the feature branch but has **not** been applied to the live database.
+- CI now runs the IndependentChain unit tests and captures generated lockfiles plus npm audit JSON as a short-lived artifact. Lockfiles are not yet committed; deterministic `npm ci` remains blocked until the generated lockfiles are reviewed and committed.
+- These changes are not yet release evidence. CI, Vercel preview, database migration execution and browser runtime verification remain pending.

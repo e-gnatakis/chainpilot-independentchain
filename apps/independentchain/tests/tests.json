@@ -102,5 +102,27 @@
       "Open On-chain Tools and inspect the responsive layout"
     ],
     "expected": "The API rejects malformed addresses with a visible error and the interface remains readable without horizontal overflow."
+  },
+  {
+    "name": "Market observation freshness and trading availability",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "per-pool observation age",
+      "stale observation exclusion",
+      "partial coverage counts",
+      "swap permission",
+      "pool opening time",
+      "unknown status handling"
+    ],
+    "description": "Verifies stale pool observations remain visible as stale evidence but are excluded from current aggregate metrics, and that trading availability is not inferred from the swap-disable bit alone.",
+    "steps": [
+      "Open Market Overview",
+      "Inspect per-pool freshness age and stale markers",
+      "Confirm stale pools are excluded from median and range metrics",
+      "Check swap permission and trading availability independently",
+      "Confirm unknown states display Unknown rather than Disabled"
+    ],
+    "expected": "The API reports fresh, stale and total pool counts; no stale observation contributes to current aggregates; swap permission is shown separately from trading availability; unknown states are not presented as disabled."
   }
 ]

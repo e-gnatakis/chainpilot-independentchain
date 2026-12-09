@@ -33,66 +33,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
-      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200');
-      const apiKey = process.env.COINMARKETCAP_API_KEY;
-      const accessMode = apiKey ? 'authenticated-basic' : 'keyless-evaluation';
-      if (!apiKey && process.env.VERCEL_ENV === 'production') {
-        return send(res,503,{error:'Configure COINMARKETCAP_API_KEY using the free Basic API plan before enabling the market feed in production.'});
-      }
-      const base = apiKey ? 'https://pro-api.coinmarketcap.com' : 'https://pro-api.coinmarketcap.com/public-api';
-      const headers: Record<string,string> = { accept: 'application/json' };
-      if (apiKey) headers['X-CMC_PRO_API_KEY'] = apiKey;
-      const [globalResponse, listingsResponse] = await Promise.all([
-        fetch(base + '/v1/global-metrics/quotes/latest?convert=USD', { headers, signal: AbortSignal.timeout(20000) }),
-        fetch(base + '/v3/cryptocurrency/listings/latest?start=1&limit=50&convert=USD', { headers, signal: AbortSignal.timeout(20000) }),
-      ]);
-      if (!globalResponse.ok) throw new Error('CoinMarketCap global metrics endpoint returned HTTP ' + globalResponse.status);
-      if (!listingsResponse.ok) throw new Error('CoinMarketCap listings endpoint returned HTTP ' + listingsResponse.status);
-      const globalPayload = await globalResponse.json() as any;
-      const listingsPayload = await listingsResponse.json() as any;
-      if (globalPayload?.status?.error_code && Number(globalPayload.status.error_code) !== 0) throw new Error(globalPayload.status.error_message || 'CoinMarketCap global metrics request failed.');
-      if (listingsPayload?.status?.error_code && Number(listingsPayload.status.error_code) !== 0) throw new Error(listingsPayload.status.error_message || 'CoinMarketCap listings request failed.');
-      const globalData = globalPayload?.data || {};
-      const listings = listingsPayload?.data;
-      if (!Array.isArray(listings)) throw new Error('CoinMarketCap returned an unexpected listings response.');
-      const assets = listings.map((asset:any) => {
-        // CoinMarketCap v3 returns quote as an array of currency quote objects,
-        // unlike v1/v2 which return an object keyed by currency (quote.USD).
-        const rawQuotes = asset.quote;
-        const quote = Array.isArray(rawQuotes)
-          ? (rawQuotes.find((item:any) => item?.symbol === 'USD') || {})
-          : (rawQuotes?.USD || {});
-        return {
-          id: String(asset.id),
-          logoUrl: `https://s2.coinmarketcap.com/static/img/coins/64x64/${encodeURIComponent(String(asset.id))}.png`,
-          rank: Number(asset.cmc_rank),
-          name: asset.name,
-          symbol: asset.symbol,
-          priceUsd: quote.price ?? null,
-          marketCapUsd: quote.market_cap ?? null,
-          volume24hUsd: quote.volume_24h ?? null,
-          change24hPct: quote.percent_change_24h ?? null,
-          change7dPct: quote.percent_change_7d ?? null,
-          lastUpdated: quote.last_updated || asset.last_updated || null,
-        };
-      });
-      const globalQuote = globalData.quote?.USD || {};
-      return send(res,200,{
-        assets,
-        global: {
-          marketCapUsd: globalQuote.total_market_cap ?? null,
-          volume24hUsd: globalQuote.total_volume_24h ?? null,
-          bitcoinDominancePct: globalData.btc_dominance ?? null,
-          cryptocurrencies: globalData.active_cryptocurrencies ?? null,
-          marketCapChange24hPct: globalQuote.total_market_cap_yesterday_percentage_change ?? null,
-        },
-        source: 'CoinMarketCap API',
-        sourceUrl: 'https://coinmarketcap.com/api/',
-        accessMode,
-        productionReady: Boolean(apiKey),
+      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      return send(res, 200, {
+        status: 'indexer_pending',
+        assets: [],
+        global: null,
+        source: 'IndependentChain native data engine',
         sampledAt: new Date().toISOString(),
-        providerUpdatedAt: globalData.last_updated || globalQuote.last_updated || null,
-        methodology: 'Provider-reported CoinMarketCap market rankings and aggregated USD quotes. Top 50 by provider market-cap rank. This is a third-party source snapshot, not IndependentChain editorial ranking or independently verified market data. CoinMarketCap attribution is required; the free Basic licence is limited to one product and up to 100,000 users and does not permit standalone data redistribution.',
+        coverage: {
+          indexedPools: null,
+          indexedTokens: null,
+          chains: ['solana'],
+        },
+        methodology: 'No third-party market-data aggregator is queried. Market rankings, global capitalization and volume remain unavailable until IndependentChain has collected and validated its own pool and token observations. Missing values are intentionally not estimated or replaced with zero.',
       });
     }
     if (route === '/solana/network') {
@@ -121,14 +74,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return send(res,200,{programs:results,sampledAt:new Date().toISOString(),source:'Solana public mainnet-beta RPC',methodology:'At most 12 recent signatures and 6 fetched transactions per program. These samples are not total protocol fees, revenue, TVL or users.'});
     }
     if (route === '/research/ecosystem') {
-      const r = await fetch('https://api.llama.fi/protocols', { signal: AbortSignal.timeout(20000), headers: { 'accept': 'application/json' } });
-      if (!r.ok) throw new Error('DeFiLlama protocols endpoint returned HTTP ' + r.status);
-      const all = await r.json() as any[];
-      const chain = String(q.chain || '').trim().toLowerCase();
-      const protocols = all.filter((p:any) => Array.isArray(p.chains) && (!chain || p.chains.some((c:string)=>c.toLowerCase()===chain)) && Number.isFinite(Number(p.tvl)))
-        .sort((a:any,b:any)=>Number(b.tvl)-Number(a.tvl)).slice(0,100)
-        .map((p:any)=>({id:p.id,slug:p.slug,name:p.name,category:p.category||'Uncategorized',chains:p.chains,tvlUsd:Number(p.tvl),change1d:p.change_1d??null,change7d:p.change_7d??null,url:p.url||null,symbol:p.symbol||null}));
-      return send(res,200,{protocols,chain:chain||'all',count:protocols.length,source:'DeFiLlama public API',sourceUrl:'https://api.llama.fi/protocols',sampledAt:new Date().toISOString(),methodology:'Provider-reported TVL and protocol metadata. Coverage, inclusion and TVL methodology are defined by DeFiLlama. TVL is not revenue, liquidity available for withdrawal, or proof of protocol safety.'});
+      return send(res, 200, {
+        status: 'native_indexer_pending',
+        protocols: [],
+        chain: String(q.chain || 'all').trim().toLowerCase(),
+        count: null,
+        source: 'IndependentChain native protocol indexer',
+        sampledAt: new Date().toISOString(),
+        methodology: 'External protocol-TV​​L aggregators are not queried. An independently maintained protocol registry and contract-derived observations have not yet been deployed; no third-party rankings or TVL values are presented.',
+      });
     }
     if (route === '/research/tvl') {
       if (!KEY) return send(res,200,{status:'not_configured',observations:[],sampledAt:new Date().toISOString(),methodology:'Existing Supabase TVL observations are preserved but not exposed until the server-side Supabase key is configured.'});

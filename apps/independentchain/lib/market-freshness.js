@@ -27,7 +27,7 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     null
   );
   const latestObservedAt = enrichedRows.reduce(
-    (latest, pool) => !latest || String(pool.observed_at) > latest ? String(pool.observed_at) : latest,
+    (latest, pool) => pool.observed_at && (!latest || String(pool.observed_at) > latest) ? String(pool.observed_at) : latest,
     null
   );
   const latestFreshSlot = freshRows.reduce(

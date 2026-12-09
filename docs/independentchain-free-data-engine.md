@@ -260,3 +260,11 @@ The connected Supabase project was inspected without changing schema, data, gran
 - The new corrective migrations `20261209010600`, `20261209010800` and `20261209010900` are present in the feature branch but are not recorded in the live migration ledger.
 
 These findings reinforce the migration-reconciliation blocker above. Do not apply the corrective migrations through a bulk push or replay the consolidated historical migrations until the live schema and migration ledger have been reconciled. A production database change requires explicit owner authorization.
+
+### API abuse controls
+
+RPC-backed and external-provider routes use route-specific request ceilings and per-runtime-instance concurrency caps. The guard keys rate buckets by the client IP supplied through Vercel's `x-forwarded-for` header and returns `429` for rate-limit exhaustion or `503` when a route reaches its local concurrency ceiling. It also emits `RateLimit-*` and `Retry-After` response headers.
+
+This implementation uses bounded in-memory state and introduces no paid service or new infrastructure. It is intentionally a **best-effort per-instance control**, not a distributed/global rate limiter: counters reset on cold starts and are not shared across concurrent Vercel instances. It reduces accidental and low-effort abuse but is not a DDoS boundary. A globally coordinated limiter would require a shared state store or edge-level policy and remains an explicit production-hardening item under the zero-cost constraint.
+
+Vercel documents that it overwrites `x-forwarded-for` with the public client IP to prevent IP spoofing: https://vercel.com/docs/headers/request-headers

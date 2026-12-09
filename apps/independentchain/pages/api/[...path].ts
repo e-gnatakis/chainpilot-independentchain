@@ -1,11 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import marketFreshness from '../../lib/market-freshness';
+import { createApiGuard } from '../../lib/api-guard';
 
 const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xlybzptupdoyjloichhz.supabase.co';
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const GOPLUS_TOKEN = process.env.GOPLUS_ACCESS_TOKEN;
+const apiGuard = createApiGuard();
 const PROGRAMS = [
   { name: 'Jupiter v6', category: 'DEX aggregator', id: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4' },
   { name: 'Orca Whirlpool', category: 'AMM / liquidity', id: 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc' },
@@ -42,6 +44,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const q = req.query;
   const publicCacheRoutes = new Set(['/market/overview', '/solana/network', '/research/dapps', '/research/protocols', '/research/ecosystem', '/research/tvl', '/research/scams']);
   res.setHeader('Cache-Control', publicCacheRoutes.has(route) ? 's-maxage=15, stale-while-revalidate=30' : 'private, no-store');
+  const forwardedFor = req.headers['x-forwarded-for'];
+  const forwardedIp = Array.isArray(forwardedFor)
+    ? forwardedFor[0]
+    : typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]
+      : '';
+  const clientIp = forwardedIp.trim() || req.socket.remoteAddress || 'unknown';
+  const requestGuard = apiGuard.check(route, clientIp);
+  if (requestGuard.limit !== null) {
+    res.setHeader('RateLimit-Limit', String(requestGuard.limit));
+    res.setHeader('RateLimit-Remaining', String(requestGuard.remaining));
+    res.setHeader('RateLimit-Reset', String(Math.ceil((requestGuard.resetAt || Date.now()) / 1000)));
+  }
+  if (!requestGuard.allowed) {
+    res.setHeader('Retry-After', String(requestGuard.retryAfterSeconds));
+    return send(res, requestGuard.reason === 'rate' ? 429 : 503, {
+      error: requestGuard.reason === 'rate' ? 'Rate limit exceeded' : 'Route is temporarily at concurrency capacity',
+      retryAfterSeconds: requestGuard.retryAfterSeconds,
+    });
+  }
+  res.once('finish', requestGuard.release);
+  res.once('close', requestGuard.release);
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {

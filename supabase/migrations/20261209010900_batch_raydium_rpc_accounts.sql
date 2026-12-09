@@ -12,13 +12,15 @@ declare
   discriminator constant text := 'iUE1qg7KXeV';
   wsol constant text := 'So11111111111111111111111111111111111111112';
   usdc constant text := 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+  spl_token_program constant text := 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+  vault_authority constant text := 'GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL';
   source_id uuid; run_id uuid; started timestamptz := clock_timestamp();
   discovery jsonb; snapshot jsonb; accounts jsonb; values_json jsonb; batch_addresses jsonb;
   account_json jsonb; record_json jsonb; records jsonb := '[]'::jsonb; addresses jsonb := '[]'::jsonb;
   pool_data bytea; vault0_data bytea; vault1_data bytea;
   pool_address text; vault0 text; vault1 text; pool_id uuid;
   discovery_slot bigint; snapshot_slot bigint; batch_snapshot_slot bigint; space_bytes integer;
-  decimals0 integer; decimals1 integer; status_byte integer; open_time numeric;
+  decimals0 integer; decimals1 integer; status_byte integer; open_time numeric; authority_bump integer;
   amount0 numeric; amount1 numeric; fee0 numeric; fee1 numeric; net0 numeric; net1 numeric; price numeric;
   token_program0 text; token_program1 text;
   seen integer := 0; written integer := 0; batch_start integer; batch_size integer; batch_total integer; batch_number integer := 0; local_idx integer; global_idx integer; error_text text;
@@ -140,7 +142,9 @@ begin
           if octet_length(vault0_data)<165 or octet_length(vault1_data)<165 then raise exception 'Vault account too short'; end if;
           token_program0:=ic.base58_encode(substring(pool_data from 233 for 32));
           token_program1:=ic.base58_encode(substring(pool_data from 265 for 32));
-          if values_json->(local_idx*3+1)->>'owner'<>token_program0 or values_json->(local_idx*3+2)->>'owner'<>token_program1 then
+          if token_program0<>spl_token_program or token_program1<>spl_token_program
+            or values_json->(local_idx*3+1)->>'owner'<>token_program0
+            or values_json->(local_idx*3+2)->>'owner'<>token_program1 then
             raise exception 'Vault token-program owner mismatch';
           end if;
           if ic.base58_encode(substring(pool_data from 169 for 32))<>wsol
@@ -148,6 +152,18 @@ begin
             or ic.base58_encode(substring(vault0_data from 1 for 32))<>wsol
             or ic.base58_encode(substring(vault1_data from 1 for 32))<>usdc then
             raise exception 'Pool/vault mint validation failed';
+          end if;
+
+          -- Raydium CP-Swap derives one global vault authority from
+          -- AUTH_SEED='vault_and_lp_mint_auth_seed' and the mainnet program ID.
+          authority_bump:=get_byte(pool_data,328);
+          if authority_bump<>253
+            or ic.base58_encode(substring(vault0_data from 33 for 32))<>vault_authority
+            or ic.base58_encode(substring(vault1_data from 33 for 32))<>vault_authority then
+            raise exception 'Raydium vault authority PDA or bump mismatch';
+          end if;
+          if get_byte(vault0_data,108)<>1 or get_byte(vault1_data,108)<>1 then
+            raise exception 'Raydium vault token account is not initialized and unfrozen';
           end if;
 
           amount0:=ic.read_le_unsigned(vault0_data,64,8);
@@ -163,7 +179,9 @@ begin
 
           update ic.dex_pools set metadata=metadata||jsonb_build_object(
             'amm_config',ic.base58_encode(substring(pool_data from 9 for 32)),
-            'pool_status_raw',status_byte,'token_program_a',token_program0,'token_program_b',token_program1)
+            'pool_status_raw',status_byte,'token_program_a',token_program0,'token_program_b',token_program1,
+            'vault_authority',vault_authority,'vault_authority_bump',authority_bump,
+            'vault0_account_state',get_byte(vault0_data,108),'vault1_account_state',get_byte(vault1_data,108))
           where id=(record_json->>'pool_id')::uuid;
 
           insert into ic.dex_pool_observations(pool_id,source_id,network,observed_at,slot,
@@ -176,7 +194,9 @@ begin
               'discovery_slot',discovery_slot,'snapshot_slot',batch_snapshot_slot,
               'snapshot_batch_index',batch_number,'snapshot_batch_pool_count',batch_size,
               'price_method','net_vault_reserve_ratio_excluding_accrued_fees',
-              'price_quote','USDC per SOL','reserve_unit','raw token base units','not_market_wide_price',true))
+              'price_quote','USDC per SOL','reserve_unit','raw token base units','not_market_wide_price',true,
+              'vault_authority',vault_authority,'vault_authority_bump',authority_bump,
+              'vault0_account_state',get_byte(vault0_data,108),'vault1_account_state',get_byte(vault1_data,108)))
           on conflict(pool_id,slot) do nothing;
           if found then written:=written+1; end if;
         end loop;

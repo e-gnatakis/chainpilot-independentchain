@@ -1,80 +1,96 @@
 # ChainPilot + IndependentChain
 
-Private development workspace for two separate Web3 products. AppDeploy remains the primary production home; this repository is the portable development mirror.
+Public development repository for two separate Web3 products. GitHub is the source of truth for application code. IndependentChain is connected to Vercel for hosting and Supabase for database services; ChainPilot remains a separate application.
 
 ## IndependentChain
 
-Evidence-first crypto and on-chain intelligence. The public market surface now reads from an IndependentChain-owned on-chain data engine; coverage is deliberately partial while protocol adapters expand. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama, DEX Screener, GeckoTerminal or comparable market-data aggregator is a production dependency. No sponsored rankings, boosts or paid placement are used.
+Evidence-first crypto and on-chain intelligence. The platform is designed to avoid sponsored rankings and market-aggregator dependencies.
 
-Current portable beta implementation:
-- Live Solana network health, confirmed slot, epoch and bounded recent-performance sample.
-- Stored Solana network history through the existing Supabase `ic` schema (requires server-side Supabase configuration). Legacy third-party TVL records remain internal-only and are not displayed.
-- Solana dApp program observations for a small curated registry.
-- Native Raydium CPMM WSOL/USDC pool monitor is active; current coverage is 14 pools from direct Solana RPC, not full Solana DEX coverage.
-- Native protocol directory and contract-derived TVL are not yet available; third-party aggregator outputs are intentionally withheld.
-- Token mint, wallet, address and transaction inspection through public Solana RPC.
-- A dedicated scam-intelligence workspace that currently reports that a curated incident feed is not connected. It must not imply an empty feed means no scams exist.
+Current product areas:
+- Market Overview
+- Network Observatory
+- dApp Intelligence
+- Token and Wallet Research
+- Protocol and DeFi Analytics
+- On-chain Tools
+- Rugpull and Scam Intelligence
 
-Important metric caveats:
-- Recent-performance sample TPS is not continuous real-time TPS.
-- Vote accounts are not independent validator operators.
-- Program-address signature counts are bounded samples, not protocol users or full transaction volume.
-- Market-wide prices, market capitalization, DEX volume and protocol TVL are not yet published until IndependentChain's own collectors can verify and reproduce them.
-- Historical third-party market/TVL records remain internal for provenance and are not exposed as native IndependentChain metrics.
-- Scam allegations require attributable evidence, source links, timestamps and confidence labels.
+### Current implementation
 
-Market data status:
-- `/api/market/overview` returns pair-specific Raydium CPMM pool observations from a public RLS-protected Supabase view; it does not represent global market prices, total volume, market cap or total DEX coverage.
-- `/api/research/ecosystem` and `/api/research/tvl` withhold third-party aggregator outputs pending native indexing.
-- CoinGecko, CoinPaprika and DeFiLlama collection schedules were disabled; EVM RPC telemetry and the Raydium CPMM SOL/USDC collector remain active.
-- Orca's prototype collector is paused and removed pending license review; its historical test observations remain private.
+- **Market Overview:** native Raydium CPMM WSOL/USDC pool observations collected directly from Solana mainnet RPC. Current coverage is 14 tracked pools, not the whole Solana DEX market.
+- **Network Observatory:** direct Solana RPC health, slot, epoch and bounded performance samples. TPS is a recent sample, not continuous real-time TPS.
+- **dApp Intelligence:** small curated program registry and bounded signature observations; not complete protocol activity.
+- **Token and Wallet Research:** public Solana RPC inspection.
+- **Protocol and DeFi Analytics:** native TVL and protocol directory are not yet available; unsupported aggregator outputs are withheld.
+- **Rugpull and Scam Intelligence:** no curated incident feed is connected yet. An empty feed must not be interpreted as proof that no scams exist.
 
-Server environment:
-- `SUPABASE_URL` (defaults to the existing project URL)
-- `SUPABASE_ANON_KEY` (public key used only with the narrowly scoped RLS-protected native pool view)
-- No Supabase service-role key is required by the Vercel application; bounded Solana history uses a `SECURITY INVOKER` RPC with the anon key and existing RLS.
-- `SOLANA_RPC_URL` (optional override)
+### Data-independence rules
+
+CoinGecko, CoinMarketCap, CoinPaprika, DeFiLlama, DEX Screener, GeckoTerminal and comparable market-data aggregators are not production data dependencies, fallbacks or ranking authorities.
+
+The old aggregator collection jobs are disabled. Historical aggregator observations are retained internally, but legacy Supabase views still expose some of those records publicly until migration 20261209011000 is applied. Do not promote this release or treat the historical records as native IndependentChain data before that access-control migration is applied and verified.
+
+### Release status
+
+PR #6 is still a draft. Production promotion is not authorized.
+
+Known release blockers and the current engineering evidence are tracked in the IndependentChain data-engine and release audit at docs/independentchain-free-data-engine.md. In particular:
+- Legacy public aggregator views need their anonymous access revoked.
+- Supabase's live migration ledger must be reconciled with the migration files in this repository before bulk migration operations.
+- Corrective migrations 20261209010600, 20261209010800, 20261209010900, 20261209011000 and 20261209011100 are committed but not applied.
+- A 24-hour collector reliability window and browser-level runtime verification remain incomplete.
+
+### Server environment
+
+- SUPABASE_URL
+- SUPABASE_ANON_KEY — public key used only with RLS-scoped views and the bounded read-only Solana history RPC.
+- SOLANA_RPC_URL — optional override.
+- GOPLUS_ACCESS_TOKEN — optional server-side token-security provider credential.
+
+The Vercel application does not require a Supabase service-role key. Do not add a service-role key to browser or Vercel client-side environments.
 
 ## ChainPilot
 
 AI-assisted Web3 engineering and security workspace.
 
-Current portable beta implementation:
-- Existing project-architecture UI with a server-side OpenAI-compatible endpoint. It requires `OPENAI_API_KEY`; no model request is made until configured and invoked.
-- Live read-only RPC monitor for Ethereum, Arbitrum One, Optimism, BNB Chain, Base and Solana.
-- Local Solidity pattern scanner for selected risky constructs. This is a heuristic aid, not Slither, formal verification or an audit.
+Current portable implementation:
+- Existing project-architecture UI with a server-side OpenAI-compatible endpoint. It requires OPENAI_API_KEY; no model request is made until configured and invoked.
+- Read-only RPC monitor for Ethereum, Arbitrum One, Optimism, BNB Chain, Base and Solana.
+- Local Solidity pattern scanner for selected risky constructs. This is a heuristic aid, not Slither, formal verification or a professional audit.
 - Local-browser sandbox credit ledger. Credits are simulated, non-transferable and not redeemable; no payment is processed.
 
 Server environment:
-- `OPENAI_API_KEY`
-- `OPENAI_MODEL` (defaults to `gpt-4.1-mini`)
-- `OPENAI_BASE_URL` (optional OpenAI-compatible endpoint override)
-- `SOLANA_RPC_URL` (optional override)
+- OPENAI_API_KEY
+- OPENAI_MODEL (defaults to gpt-4.1-mini)
+- OPENAI_BASE_URL (optional OpenAI-compatible endpoint override)
+- SOLANA_RPC_URL (optional override)
 
 ## Development
 
-Each application is independently buildable:
+Each application is independently buildable from its own directory. Use the committed lockfiles:
 
 ```bash
 cd apps/independentchain
-npm install
+npm ci
+npm test
 npm run build
 npm run typecheck
 ```
 
 ```bash
 cd apps/chainpilot
-npm install
+npm ci
 npm run build
 npm run typecheck
 ```
 
-GitHub Actions runs both build and type-check gates on pushes to `main`.
+GitHub Actions validates pull requests and pushes to main. IndependentChain CI runs dependency audit, pinned ESLint, Node tests, production build and TypeScript validation. ChainPilot CI runs dependency audit, production build and TypeScript validation.
 
-## Security and deployment
+## Deployment and security
 
+- IndependentChain is connected to the Vercel project; the configured production domain is https://independentchain-beta.vercel.app/.
+- A READY preview exists for an earlier commit, but recent preview builds have been rate-limited. Do not treat that older preview as verification of the current branch.
+- Do not merge or promote production until the release blockers in the audit document are closed.
 - Do not commit secrets, API keys, private keys or service-role credentials.
-- External penetration testing must require explicit written authorization and a defined scope.
-- Do not perform destructive or funds-moving tests against production contracts.
-- No deployment is configured by this repository at present.
+- Do not weaken preview protection or perform destructive/funds-moving tests against production contracts.
 - Do not describe an untested feature as operational or an automated scan as a professional audit.

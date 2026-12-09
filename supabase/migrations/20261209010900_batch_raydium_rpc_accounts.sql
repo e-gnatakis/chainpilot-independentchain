@@ -210,3 +210,6 @@ exception when others then
   return jsonb_build_object('status','failed','collector','raydium_cpmm_sol_usdc_v1','error',left(sqlerrm,500));
 end;
 $$;
+
+revoke all on function ic.collect_raydium_cpmm_sol_usdc_pools() from public, anon, authenticated;
+grant execute on function ic.collect_raydium_cpmm_sol_usdc_pools() to postgres;

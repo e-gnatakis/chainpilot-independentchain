@@ -217,3 +217,34 @@ Until then, use precise labels such as provider-reported, sampled, experimental,
 - CI now runs the IndependentChain unit tests and captures generated lockfiles plus npm audit JSON as a short-lived artifact. Lockfiles are not yet committed; deterministic `npm ci` remains blocked until the generated lockfiles are reviewed and committed.
 - The current database has 23 recorded migration versions, while the repository contains only a subset of the historical migration files. Migration history must be reconciled before a fresh environment can be considered reproducible. New corrective migrations are committed but have not been applied to the live database.
 - These changes are not yet release evidence. CI, Vercel preview, database migration execution and browser runtime verification remain pending.
+
+
+### Migration reconciliation blocker
+
+The connected Supabase project reports 23 applied migration versions. The repository currently contains 7 SQL migration files, and none of their filename version identifiers match the live migration ledger. The missing live-ledger entries are:
+
+- `20261111020016` — `create_independentchain_ingestion_foundation`
+- `20261111020025` — `tighten_private_schema_access_and_index_foreign_keys`
+- `20261111020046` — `add_restricted_solana_snapshot_ingest_rpc`
+- `20261111020051` — `correct_snapshot_ingest_rpc_coalesce`
+- `20261113010426` — `add_multichain_rpc_and_tvl_observations`
+- `20261113010449` — `index_defi_tvl_source_foreign_key`
+- `20261113010504` — `allow_public_read_of_source_metadata`
+- `20261113010606` — `expose_readonly_solana_network_snapshots`
+- `20261113173751` — `enable_database_http_and_cron_extensions`
+- `20261113173835` — `add_multichain_rpc_and_tvl_ingestion`
+- `20261113174127` — `add_solana_rpc_ingestion`
+- `20261113174343` — `add_defillama_protocol_catalogue_ingestion`
+- `20261113174734` — `add_coingecko_market_data_ingestion`
+- `20261113174805` — `limit_coingecko_ingestion_to_global_endpoint`
+- `20261113174952` — `add_coinpaprika_top_market_data`
+- `20261209005418` — `independentchain_orca_sol_usdc_collector`
+- `20261209005755` — `independentchain_raydium_cpmm_sol_usdc_collector`
+- `20261209005846` — `independentchain_fix_base58_encoder`
+- `20261209005958` — `independentchain_public_raydium_sol_usdc_pool_view`
+- `20261209010124` — `independentchain_native_raydium_index_release`
+- `20261209010231` — `independentchain_raydium_cpmm_native_index_reproducible`
+- `20261209010257` — `independentchain_fix_raydium_plpgsql_name_conflicts`
+- `20261209010526` — `independentchain_index_source_foreign_keys`
+
+This is not safe to repair by inventing no-op migration files or replaying consolidated SQL blindly. Before production release or fresh-environment certification, recover the original migration SQL or produce and review a schema-accurate baseline from the live database, then reconcile the migration ledger. The corrective migrations in this branch are pending and have not been applied.

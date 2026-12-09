@@ -149,17 +149,19 @@ export default function Home() {
         {busy && <div className="loading-line">Querying Solana mainnet RPC…</div>}
 
         {tab === 'markets' && <>
-          <div className="intro"><div><span className="eyebrow">00 / DIGITAL ASSET MARKETS</span><h2>Independent DEX markets.</h2><p>Pool and token observations will be calculated from verified on-chain data. No third-party market rankings or sponsored placement.</p></div><span className="source-chip">ON-CHAIN SOURCES ONLY</span></div>
+          <div className="intro"><div><span className="eyebrow">00 / DIGITAL ASSET MARKETS</span><h2>Independent DEX markets.</h2><p>Pool-level observations derived from verified on-chain accounts. No third-party market rankings, paid feeds or sponsored placement.</p></div><span className="source-chip">ON-CHAIN SOURCES ONLY</span></div>
           <div className="metric-grid market-global">
-            <Metric label="INDEXED POOLS" value="—" note="Awaiting verified pool registry"/>
-            <Metric label="INDEXED TOKENS" value="—" note="Awaiting validated token observations"/>
+            <Metric label="TRACKED POOLS" value={fmt(marketData?.coverage?.indexedPools,0)} note="Raydium CPMM · WSOL/USDC only"/>
+            <Metric label="MEDIAN POOL SPOT" value={marketData?.metrics?.medianTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.medianTrackedPoolSpotUsdcPerSol,4)} note="Unweighted · USDC per SOL"/>
+            <Metric label="OBSERVED PRICE RANGE" value={marketData?.metrics?.minimumTrackedPoolSpotUsdcPerSol == null ? '—' : '$' + fmt(marketData.metrics.minimumTrackedPoolSpotUsdcPerSol,2) + ' – $' + fmt(marketData.metrics.maximumTrackedPoolSpotUsdcPerSol,2)} note="Across indexed pools only"/>
             <Metric label="GLOBAL MARKET CAP" value="—" note="Not independently measured"/>
-            <Metric label="GLOBAL TRADING VOLUME" value="—" note="Not independently measured"/>
           </div>
-          <Panel title="Solana DEX market index" subtitle={marketData?.methodology || 'Independent pool discovery and on-chain validation are under development.'}>
-            <div className="market-preview-note"><strong>Native indexer not deployed yet.</strong> The previous third-party market feed has been disconnected. We will publish pool-level prices, liquidity and observed swap activity only after our collectors can verify the underlying pool accounts and persist traceable observations.</div>
-            <p className="muted">No market-wide rankings, market capitalization, volume totals or token prices are shown until IndependentChain has enough validated observations to calculate them. This is an intentional data-quality safeguard, not a provider outage.</p>
-            <div className="market-footnote"><span>Source: IndependentChain native data engine</span><span>Status: {marketData?.status || 'awaiting first query'}</span></div>
+          <Panel title="Raydium CPMM · SOL/USDC pool monitor" subtitle={marketData?.methodology || 'Waiting for the first native pool observations.'}>
+            {marketData?.dexPools?.length ? <div className="table-wrap"><table><thead><tr><th>Pool address</th><th>Spot (USDC/SOL)</th><th>Net SOL</th><th>Net USDC</th><th>Swap status</th><th>Snapshot slot</th></tr></thead><tbody>
+              {marketData.dexPools.map((p:any)=><tr key={p.pool_address}><td><code>{p.pool_address}</code></td><td>{p.spot_price_usdc_per_sol == null ? '—' : '$' + fmt(p.spot_price_usdc_per_sol,4)}</td><td>{fmt(p.reserve_sol,4)}</td><td>{'$' + fmt(p.reserve_usdc,2)}</td><td>{p.swap_enabled === true ? 'Enabled' : 'Disabled'}</td><td>{fmt(p.slot,0)}</td></tr>)}
+            </tbody></table></div> : <div className="market-preview-note"><strong>{marketData?.status === 'not_configured' ? 'Read-only data access is not configured.' : 'Native pool observations are not available yet.'}</strong><p>No competitor API is used as a fallback. The application leaves unavailable values blank until its own verified observations are available.</p></div>}
+            <div className="market-footnote"><span>Source: {marketData?.source || 'IndependentChain native data engine'}</span><span>Latest observation: {marketData?.sampledAt ? new Date(marketData.sampledAt).toLocaleString() : '—'}</span></div>
+            <p className="muted">Coverage is currently limited to Raydium CPMM WSOL/USDC pools. Pool reserve ratios are not a market-wide SOL price, total DEX liquidity, trading volume, market capitalization or TVL. Global volume and market cap remain unavailable.</p>
           </Panel>
         </>}
         {tab === 'network' && <><div className="intro"><div><span className="eyebrow">01 / NETWORK OBSERVATORY</span><h2>Measure the network as it is.</h2><p>Live RPC response plus stored observations. Sampled metrics are explicitly labelled.</p></div><span className="source-chip">PUBLIC MAINNET RPC</span></div>

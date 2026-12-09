@@ -248,3 +248,15 @@ The connected Supabase project reports 23 applied migration versions. The reposi
 - `20261209010526` — `independentchain_index_source_foreign_keys`
 
 This is not safe to repair by inventing no-op migration files or replaying consolidated SQL blindly. Before production release or fresh-environment certification, recover the original migration SQL or produce and review a schema-accurate baseline from the live database, then reconcile the migration ledger. The corrective migrations in this branch are pending and have not been applied.
+
+### Live database verification (read-only, 2026-12-09)
+
+The connected Supabase project was inspected without changing schema, data, grants, or schedules.
+
+- The live `ic.base58_encode(bytea)` still contains the legacy trailing-`1` trim. A deterministic read-only check returned `12` for bytes `00 3a`, while the correct Base58 result is `121`. This confirms the Base58 corrective migration is not active in the database. It does not by itself prove that any specific stored pool record is corrupt.
+- The live `ic.rpc_json(text,text,jsonb)` does not currently contain the bounded timeout/retry implementation from the pending migration.
+- The live `ic.collect_raydium_cpmm_sol_usdc_pools()` still uses a single `getMultipleAccounts` request rather than the pending 33-pool/99-account batching implementation. The current 14-pool sample fits within the 100-account RPC limit, but the live collector would exceed it once the discovered set grows beyond 33 pools.
+- The live Raydium cron is active every 15 minutes. The nine recorded runs from 01:00 through 03:00 UTC on 2026-12-09 all succeeded. This is approximately two hours of evidence, not a 24-hour reliability test.
+- The new corrective migrations `20261209010600`, `20261209010800` and `20261209010900` are present in the feature branch but are not recorded in the live migration ledger.
+
+These findings reinforce the migration-reconciliation blocker above. Do not apply the corrective migrations through a bulk push or replay the consolidated historical migrations until the live schema and migration ledger have been reconciled. A production database change requires explicit owner authorization.

@@ -63,7 +63,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const {
         enrichedRows,
         freshRows,
+        freshPriceRows,
         staleRows,
+        unpricedFreshRows,
         prices,
         medianPrice,
         latestFreshAt,
@@ -73,7 +75,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         maxObservationAgeSeconds,
       } = marketFreshness.enrichPoolObservations(rows, Date.now(), 30 * 60);
       return send(res, 200, {
-        status: freshRows.length ? 'partial_native_data' : rows.length ? 'stale_data' : 'indexer_pending',
+        status: freshPriceRows.length ? 'partial_native_data' : rows.length && freshRows.length === 0 ? 'stale_data' : rows.length ? 'unavailable_data' : 'indexer_pending',
         assets: [],
         global: null,
         dexPools: enrichedRows,
@@ -85,15 +87,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         distinctSnapshotSlotCount,
         freshness: {
           maxObservationAgeSeconds,
-          includedPools: freshRows.length,
+          includedPools: freshPriceRows.length,
+          freshObservations: freshRows.length,
           excludedStalePools: staleRows.length,
+          excludedUnpricedPools: unpricedFreshRows.length,
           totalIndexedPools: rows.length,
         },
         coverage: {
           indexedPools: rows.length,
           freshPools: freshRows.length,
           stalePools: staleRows.length,
-          indexedTokens: freshRows.length ? 2 : 0,
+          indexedTokens: freshPriceRows.length ? 2 : 0,
           chains: ['solana-mainnet-beta'],
           dex: 'Raydium CPMM',
           pair: 'WSOL/USDC',
@@ -104,8 +108,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           minimumTrackedPoolSpotUsdcPerSol: prices.length ? prices[0] : null,
           maximumTrackedPoolSpotUsdcPerSol: prices.length ? prices[prices.length - 1] : null,
           aggregation: 'unweighted median across fresh tracked pools only',
-          includedPoolCount: freshRows.length,
+          includedPoolCount: freshPriceRows.length,
           excludedStalePoolCount: staleRows.length,
+          excludedUnpricedPoolCount: unpricedFreshRows.length,
         },
         methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. Aggregates include only observations no older than 30 minutes; stale pools remain individually marked and are excluded from current aggregates. Each pool and its two vaults share one finalized RPC context slot; separate batches of up to 33 pools may use different slots. Swap permission is distinct from pool-state eligibility, which also depends on pool open time; eligibility is not a guarantee that a transaction will execute. The median is unweighted across fresh tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
       });

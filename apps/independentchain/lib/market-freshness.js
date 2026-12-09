@@ -9,6 +9,11 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     const poolStateEligibleForSwap = pool.swap_enabled === true
       ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
       : pool.swap_enabled === false ? false : null;
+    const poolStateEligibility = pool.swap_enabled === false
+      ? 'disabled'
+      : pool.swap_enabled === true && openAtMs !== null && Number.isFinite(openAtMs) && nowMs < openAtMs
+        ? 'not_yet_open'
+        : poolStateEligibleForSwap === true ? 'eligible' : 'unknown';
 
     return { ...pool, observationAgeSeconds: ageSeconds, isStale, isFutureDated, poolStateEligibleForSwap, poolStateEligibility };
   });

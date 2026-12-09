@@ -41,8 +41,9 @@ Official references:
 - Solarchive dataset repository: https://huggingface.co/datasets/solarchive/solarchive
 - AWS Public Blockchain Data catalogue: https://registry.opendata.aws/aws-public-blockchain/
 - Solana RPC documentation: https://solana.com/docs/rpc
-- Raydium program addresses and protocol references: https://github.com/raydium-io/raydium-docs-v1
-- Orca Whirlpools source and SDKs: https://github.com/orca-so/whirlpools
+- Raydium CPMM program source (Apache-2.0): https://github.com/raydium-io/raydium-cp-swap
+- Raydium canonical program addresses: https://github.com/raydium-io/raydium-docs-v1/reference/program-addresses
+- Orca's current repository license is restrictive for competing platforms; do not use its SDK, source or account parser for production without prior written permission.
 - Ethereum JSON-RPC documentation: https://ethereum.org/developers/docs/apis/json-rpc/
 
 ### Direct on-chain sources
@@ -64,6 +65,8 @@ For Solana DEX coverage, build a curated, versioned registry of verified program
 Required observation metadata: source/provider and endpoint family; chain/network; observed_at (UTC collection time); provider_updated_at when supplied; token/pool/program identifiers; raw/normalized status; methodology_version; confidence/quality flags; sample window and coverage boundaries; request/ingestion ID for deduplication and audit.
 
 ## 5. Initial scope: Solana DEX data
+
+The first production adapter is Raydium CPMM WSOL/USDC, using the Apache-2.0 Raydium source repository as a technical reference and public Solana RPC as the data transport. Orca Whirlpools was prototyped but paused after its current license was found to restrict use by competing platforms; its collector is unscheduled, non-primary and removed from the active database function set.
 
 - Discover Solana pools from free DEX data sources.
 - Cross-check pool and token identifiers against on-chain account data where feasible.
@@ -137,6 +140,8 @@ Gate: no implementation until data ownership, existing ingestion and schedule du
 Gate: build, typecheck and automated tests pass; no secret or paid plan required.
 
 ### Phase C — Solana DEX collector
+
+**Initial adapter delivered:** Raydium CPMM WSOL/USDC. It discovers pools using exact on-chain account filters, validates program owner/discriminator/account size/mints, fetches pool and vault accounts at one finalized snapshot, subtracts accrued protocol/fund/creator fees from reserves, calculates a pool reserve-ratio spot price, and stores observations idempotently by pool and slot. The scheduled collector runs every 15 minutes. Current coverage is pair-specific and does not imply full Raydium or Solana DEX coverage.
 - Start with conservative pool discovery and sampling cadence.
 - Persist observations idempotently.
 - Add collection-health and freshness endpoints.
@@ -161,7 +166,9 @@ Gate: UI values reconcile to stored observations and source methodology.
 - On 2026-12-09, CoinGecko global, CoinPaprika top-tickers and DeFiLlama protocol-catalogue cron jobs were disabled. The mixed EVM telemetry collector was rewritten and executed successfully for six EVM networks without querying DeFiLlama. CoinGecko coin-markets and DeFiLlama chain-TVL sources are marked non-primary; historical rows are retained but not exposed as native metrics. Solana telemetry and EVM network telemetry continue through public RPC sources.
 - A live database audit on 2026-12-08 observed 47 successful CoinGecko global runs out of 48 in the previous 24 hours; CoinPaprika had 96/96 successful runs and wrote 1,920 ticker observations; DeFiLlama chain TVL had 96/96 successful runs and wrote 672 observations; DeFiLlama protocol catalogue had 24/24 successful runs and wrote 2,400 observations. These are ingestion-run records, not independent validation of provider data accuracy.
 - The legacy CoinGecko coin-markets collector remains in the database but is unscheduled and marked non-primary. Do not call it.
-- No native Solana DEX pool collector is implemented yet. Building the first pool collector remains the next real engineering gap.
+- Raydium CPMM WSOL/USDC collector is active. The live RPC scan currently discovers 14 pools; repeated collector runs have succeeded and the public read-only view exposes only the Raydium dataset.
+- Orca Whirlpools collector was paused and removed after review of its current license restrictions for competing platforms; prior test observations remain private and non-primary.
+- Current Raydium data does not include swap volume, transaction counts, full TVL, or total market coverage. Do not infer these from pool reserve snapshots.
 - Solana network telemetry reads from the public Solana RPC.
 - Historical Solana observations and TVL observations are read from the existing Supabase database.
 - Legacy AppDeploy backend and hourly cron configuration still exist in the repository and must not be treated as retired.
@@ -185,3 +192,14 @@ Until then, use precise labels such as provider-reported, sampled, experimental,
 - Replaced the mixed multi-chain collector with an EVM-RPC-only collector. A manual run succeeded for Ethereum, Base, Arbitrum, Optimism, BNB Chain and Polygon (6/6) on 2026-12-09.
 - Historical third-party records remain stored for audit/provenance only; they are not public IndependentChain market or TVL output.
 - This is dependency removal and telemetry preservation, not completion of the DEX indexer. Native pool discovery, swap parsing, pool observation persistence and the 24-hour validation gate remain outstanding.
+
+## 13. Implementation update — 2026-12-09
+
+- Disabled all scheduled CoinGecko, CoinPaprika and DeFiLlama collection jobs; those source records remain internal historical provenance only.
+- Replaced the mixed EVM telemetry collector with direct RPC-only collection across six EVM networks.
+- Removed CoinMarketCap, DeFiLlama protocol catalogue and third-party TVL outputs from the public API.
+- Implemented and scheduled the Raydium CPMM WSOL/USDC pool collector using direct public Solana RPC. It currently discovers 14 pools and writes pool/vault observations at a common finalized snapshot every 15 minutes.
+- Added a narrowly scoped RLS-protected public view for the Raydium pool dataset. No service-role key is exposed to the browser.
+- Market API now returns a partial, pair-specific dataset and explicit methodology; global market cap, total volume and full DEX coverage remain unavailable.
+- Orca prototype collection was paused and removed pending legal review of the current Orca License, which restricts use by competing platforms. No Orca source/SDK is a production dependency.
+- Remaining work: historical swap parsing, volume methodology, broader Raydium pool coverage, a second permissively licensed adapter, token metadata verification, and a 24-hour source-health/consistency window.

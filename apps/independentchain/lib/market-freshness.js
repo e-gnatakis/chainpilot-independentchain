@@ -19,15 +19,17 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
   });
   const freshRows = enrichedRows.filter((pool) => !pool.isStale);
   const staleRows = enrichedRows.filter((pool) => pool.isStale);
-  const prices = freshRows
-    .map((pool) => Number(pool.spot_price_usdc_per_sol))
-    .filter((price) => Number.isFinite(price) && price > 0)
-    .sort((a, b) => a - b);
+  const freshPriceRows = freshRows.filter((pool) => {
+    const price = Number(pool.spot_price_usdc_per_sol);
+    return Number.isFinite(price) && price > 0;
+  });
+  const unpricedFreshRows = freshRows.filter((pool) => !freshPriceRows.includes(pool));
+  const prices = freshPriceRows.map((pool) => Number(pool.spot_price_usdc_per_sol)).sort((a, b) => a - b);
   const middle = Math.floor(prices.length / 2);
   const medianPrice = prices.length
     ? prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2
     : null;
-  const latestFreshAt = freshRows.reduce(
+  const latestFreshAt = freshPriceRows.reduce(
     (latest, pool) => !latest || String(pool.observed_at) > latest ? String(pool.observed_at) : latest,
     null
   );
@@ -38,16 +40,18 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     },
     null
   );
-  const latestFreshSlot = freshRows.reduce(
+  const latestFreshSlot = freshPriceRows.reduce(
     (latest, pool) => Math.max(latest, Number(pool.slot) || 0),
     0
   ) || null;
-  const distinctSnapshotSlotCount = new Set(freshRows.map((pool) => Number(pool.slot)).filter(Number.isFinite)).size;
+  const distinctSnapshotSlotCount = new Set(freshPriceRows.map((pool) => Number(pool.slot)).filter(Number.isFinite)).size;
 
   return {
     enrichedRows,
     freshRows,
+    freshPriceRows,
     staleRows,
+    unpricedFreshRows,
     prices,
     medianPrice,
     latestFreshAt,

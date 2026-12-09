@@ -6,14 +6,20 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     const isFutureDated = rawAgeSeconds !== null && rawAgeSeconds < -60;
     const isStale = ageSeconds === null || isFutureDated || ageSeconds > maxAgeSeconds;
     const openAtMs = pool.pool_open_at ? Date.parse(String(pool.pool_open_at)) : null;
+    const hasValidOpenAt = openAtMs !== null && Number.isFinite(openAtMs);
+
+    // Raydium CP-Swap initialization sets open_time to at least block_timestamp + 1.
+    // Missing or malformed opening time is therefore unknown, never proof of eligibility.
     const poolStateEligibleForSwap = pool.swap_enabled === true
-      ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
+      ? (hasValidOpenAt ? nowMs >= openAtMs : null)
       : pool.swap_enabled === false ? false : null;
     const poolStateEligibility = pool.swap_enabled === false
       ? 'disabled'
-      : pool.swap_enabled === true && openAtMs !== null && Number.isFinite(openAtMs) && nowMs < openAtMs
-        ? 'not_yet_open'
-        : poolStateEligibleForSwap === true ? 'eligible' : 'unknown';
+      : pool.swap_enabled === true && !hasValidOpenAt
+        ? 'unknown'
+        : pool.swap_enabled === true && nowMs < openAtMs
+          ? 'not_yet_open'
+          : poolStateEligibleForSwap === true ? 'eligible' : 'unknown';
 
     return { ...pool, observationAgeSeconds: ageSeconds, isStale, isFutureDated, poolStateEligibleForSwap, poolStateEligibility };
   });

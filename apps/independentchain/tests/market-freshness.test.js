@@ -26,21 +26,21 @@ test('stale and missing timestamps are excluded from current aggregates', () => 
   assert.equal(result.latestObservedAt, '2026-12-09T11:59:00.000Z');
 });
 
-test('swap permission is not the same as trading availability', () => {
+test('swap permission is not the same as pool-state eligibility', () => {
   const result = enrichPoolObservations([
     { pool_address: 'future', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: true, pool_open_at: '2026-12-09T12:05:00.000Z' },
     { pool_address: 'open', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: true, pool_open_at: null },
     { pool_address: 'blocked', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: false, pool_open_at: null },
     { pool_address: 'unknown', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: null, pool_open_at: null },
   ], NOW, 1800);
-  assert.deepEqual(result.enrichedRows.map((pool) => pool.tradingAvailable), [false, true, false, null]);
+  assert.deepEqual(result.enrichedRows.map((pool) => pool.poolStateEligibleForSwap), [false, true, false, null]);
 });
 
 test('invalid opening timestamps remain unknown', () => {
   const result = enrichPoolObservations([
     { pool_address: 'invalid-open', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: true, pool_open_at: 'not-a-date' },
   ], NOW, 1800);
-  assert.equal(result.enrichedRows[0].tradingAvailable, null);
+  assert.equal(result.enrichedRows[0].poolStateEligibleForSwap, null);
 });
 
 test('invalid and materially future-dated observations are stale', () => {

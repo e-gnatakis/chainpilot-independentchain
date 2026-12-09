@@ -159,7 +159,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        if (/HTTP (401|403|404)\\b/.test(message)) {
+        if (/HTTP (401|403|404)\b/.test(message)) {
           return send(res, 200, {
             status: 'unavailable',
             points: [],

@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=moderate
       - name: Run ESLint with pinned TypeScript tooling
-        run: npx --yes --package=eslint@8.57.1 --package=@typescript-eslint/parser@8.48.1 --package=@typescript-eslint/eslint-plugin@8.48.1 -c 'NODE_PATH="$(dirname "$(dirname "$(command -v eslint)")")" eslint . --ext .js,.jsx,.ts,.tsx --resolve-plugins-relative-to "$(dirname "$(dirname "$(command -v eslint)")")"'
+        run: npx --yes --package=eslint@9.39.1 --package=@typescript-eslint/parser@8.48.1 --package=@typescript-eslint/eslint-plugin@8.48.1 -c 'ESLINT_USE_FLAT_CONFIG=false NODE_PATH="$(dirname "$(dirname "$(command -v eslint)")")" eslint . --ext .js,.jsx,.ts,.tsx --resolve-plugins-relative-to "$(dirname "$(dirname "$(command -v eslint)")")"'
       - run: npm test
       - run: npm run build
       - run: npm run typecheck

@@ -55,3 +55,15 @@ test('invalid and materially future-dated observations are stale', () => {
   assert.equal(result.latestObservedAt, '2026-12-09T12:02:00.000Z');
   assert.equal(result.enrichedRows[1].isFutureDated, true);
 });
+
+test('fresh observations without a valid positive price are excluded from aggregates', () => {
+  const result = enrichPoolObservations([
+    { pool_address: 'priced', observed_at: '2026-12-09T11:59:00.000Z', spot_price_usdc_per_sol: 60 },
+    { pool_address: 'null-price', observed_at: '2026-12-09T11:59:00.000Z', spot_price_usdc_per_sol: null },
+    { pool_address: 'zero-price', observed_at: '2026-12-09T11:59:00.000Z', spot_price_usdc_per_sol: 0 },
+  ], NOW, 1800);
+  assert.equal(result.freshRows.length, 3);
+  assert.equal(result.freshPriceRows.length, 1);
+  assert.equal(result.unpricedFreshRows.length, 2);
+  assert.equal(result.medianPrice, 60);
+});

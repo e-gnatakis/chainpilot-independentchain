@@ -69,6 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         latestFreshAt,
         latestObservedAt,
         latestFreshSlot,
+        snapshotBatchCount,
         maxObservationAgeSeconds,
       } = marketFreshness.enrichPoolObservations(rows, Date.now(), 30 * 60);
       return send(res, 200, {
@@ -80,6 +81,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         sampledAt: latestFreshAt,
         latestObservedAt,
         snapshotSlot: latestFreshSlot,
+        snapshotConsistency: 'Each pool and its two vaults share one finalized RPC context slot; separate 33-pool batches may have different slots.',
+        snapshotBatchCount,
         freshness: {
           maxObservationAgeSeconds,
           includedPools: freshRows.length,
@@ -104,7 +107,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           includedPoolCount: freshRows.length,
           excludedStalePoolCount: staleRows.length,
         },
-        methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. Aggregates include only observations no older than 30 minutes; stale pools remain individually marked and are excluded from current aggregates. Swap permission is distinct from trading availability, which also depends on pool open time. The median is unweighted across fresh tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
+        methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. Aggregates include only observations no older than 30 minutes; stale pools remain individually marked and are excluded from current aggregates. Each pool and its two vaults share one finalized RPC context slot; separate batches of up to 33 pools may use different slots. Swap permission is distinct from trading availability, which also depends on pool open time. The median is unweighted across fresh tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
       });
     }
     if (route === '/solana/network') {

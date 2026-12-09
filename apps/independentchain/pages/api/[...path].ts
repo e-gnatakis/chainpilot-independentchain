@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 const RPC = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xlybzptupdoyjloichhz.supabase.co';
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const GOPLUS_TOKEN = process.env.GOPLUS_ACCESS_TOKEN;
 const PROGRAMS = [
   { name: 'Jupiter v6', category: 'DEX aggregator', id: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4' },
@@ -24,6 +25,15 @@ async function supabase(path: string, body?: unknown) {
   if (!r.ok) throw new Error(`Supabase HTTP ${r.status}`);
   return r.json();
 }
+async function supabasePublic(path: string) {
+  if (!SUPABASE_ANON_KEY) return null;
+  const r = await fetch(SUPABASE_URL + path, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error(`Public Supabase read failed with HTTP ${r.status}`);
+  return r.json();
+}
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -34,18 +44,47 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
       res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      const rows = await supabasePublic('/rest/v1/independentchain_raydium_sol_usdc_pool_index?select=pool_address,slot,observed_at,spot_price_usdc_per_sol,reserve_sol,reserve_usdc,swap_enabled,pool_open_at&order=spot_price_usdc_per_sol.desc');
+      if (rows === null) {
+        return send(res, 200, {
+          status: 'not_configured',
+          assets: [],
+          global: null,
+          dexPools: [],
+          source: 'IndependentChain native data engine',
+          sampledAt: new Date().toISOString(),
+          coverage: { indexedPools: 0, indexedTokens: 0, chains: ['solana'] },
+          methodology: 'The public read-only Supabase key is not configured. No competitor market-data service is used as a fallback.',
+        });
+      }
+      if (!Array.isArray(rows)) throw new Error('Native pool index returned an invalid response.');
+      const prices = rows.map((p: any) => Number(p.spot_price_usdc_per_sol)).filter((n: number) => Number.isFinite(n) && n > 0).sort((a: number, b: number) => a - b);
+      const middle = Math.floor(prices.length / 2);
+      const median = prices.length ? (prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2) : null;
+      const latestSlot = rows.reduce((n: number, p: any) => Math.max(n, Number(p.slot) || 0), 0) || null;
+      const sampledAt = rows.reduce((latest: string | null, p: any) => !latest || String(p.observed_at) > latest ? String(p.observed_at) : latest, null);
       return send(res, 200, {
-        status: 'indexer_pending',
+        status: rows.length ? 'partial_native_data' : 'indexer_pending',
         assets: [],
         global: null,
-        source: 'IndependentChain native data engine',
-        sampledAt: new Date().toISOString(),
+        dexPools: rows,
+        source: 'Solana public mainnet-beta RPC · Raydium CPMM PoolState and token vaults',
+        sampledAt,
+        snapshotSlot: latestSlot,
         coverage: {
-          indexedPools: null,
-          indexedTokens: null,
-          chains: ['solana'],
+          indexedPools: rows.length,
+          indexedTokens: rows.length ? 2 : 0,
+          chains: ['solana-mainnet-beta'],
+          dex: 'Raydium CPMM',
+          pair: 'WSOL/USDC',
         },
-        methodology: 'No third-party market-data aggregator is queried. Market rankings, global capitalization and volume remain unavailable until IndependentChain has collected and validated its own pool and token observations. Missing values are intentionally not estimated or replaced with zero.',
+        metrics: {
+          medianTrackedPoolSpotUsdcPerSol: median,
+          minimumTrackedPoolSpotUsdcPerSol: prices.length ? prices[0] : null,
+          maximumTrackedPoolSpotUsdcPerSol: prices.length ? prices[prices.length - 1] : null,
+          aggregation: 'unweighted median across the currently indexed pool set',
+        },
+        methodology: 'Native, pair-specific observations only: verified Raydium CPMM pool accounts and both token vaults are fetched from finalized Solana RPC. Spot price is the net vault reserve ratio (USDC per SOL), excluding accrued protocol, fund and creator fees. The median is unweighted across tracked pools. This is not a slippage-adjusted executable quote, market-wide SOL price, total DEX coverage, trading volume, market capitalization or TVL. No CoinMarketCap, CoinGecko, CoinPaprika, DeFiLlama or comparable market-data aggregator is queried or used as fallback.',
       });
     }
     if (route === '/solana/network') {

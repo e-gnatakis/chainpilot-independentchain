@@ -6,11 +6,11 @@ function enrichPoolObservations(rows, nowMs = Date.now(), maxAgeSeconds = 30 * 6
     const isFutureDated = rawAgeSeconds !== null && rawAgeSeconds < -60;
     const isStale = ageSeconds === null || isFutureDated || ageSeconds > maxAgeSeconds;
     const openAtMs = pool.pool_open_at ? Date.parse(String(pool.pool_open_at)) : null;
-    const tradingAvailable = pool.swap_enabled === true
+    const poolStateEligibleForSwap = pool.swap_enabled === true
       ? (openAtMs === null ? true : Number.isFinite(openAtMs) ? nowMs >= openAtMs : null)
       : pool.swap_enabled === false ? false : null;
 
-    return { ...pool, observationAgeSeconds: ageSeconds, isStale, isFutureDated, tradingAvailable };
+    return { ...pool, observationAgeSeconds: ageSeconds, isStale, isFutureDated, poolStateEligibleForSwap, poolStateEligibility };
   });
   const freshRows = enrichedRows.filter((pool) => !pool.isStale);
   const staleRows = enrichedRows.filter((pool) => pool.isStale);

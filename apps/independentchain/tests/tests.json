@@ -1,23 +1,21 @@
 [
   {
-    "name": "Load market overview and searchable asset rankings",
+    "name": "Market overview with native indexer pending",
     "sanity": true,
     "viewport": "desktop",
     "covers": [
-      "global crypto market metrics",
-      "asset rankings",
-      "market search",
-      "source attribution",
-      "provider freshness disclosure"
+      "native data-source status",
+      "absence of competitor rankings",
+      "honest unavailable market metrics",
+      "no sponsored placement"
     ],
-    "description": "Loads the public preview market feed and verifies the CoinMarketCap-style market table clearly identifies its provider and preview-only access mode.",
+    "description": "Verifies the market page does not call or display third-party market aggregators and does not fabricate global market statistics before native indexing is operational.",
     "steps": [
       "Open Market Overview",
-      "Wait for global metrics and top asset listings",
-      "Search for BTC or Bitcoin",
-      "Inspect the provider attribution, source update timestamp and preview access notice"
+      "Wait for the native market status response",
+      "Inspect global metrics and the Solana DEX market index"
     ],
-    "expected": "Global metrics and ranked assets are shown from the preview feed, search filters the table, and the UI clearly attributes CoinMarketCap while warning that production requires the authenticated Basic API key."
+    "expected": "The page clearly reports that native indexing is pending, displays no provider rankings or sponsored placement, and leaves global market capitalization, volume and indexed-pool metrics unavailable rather than showing fabricated zeroes."
   },
   {
     "name": "Load live network observations",

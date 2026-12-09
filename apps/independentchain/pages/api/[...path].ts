@@ -45,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (route === '/_healthcheck') return send(res, 200, { ok: true, service: 'independentchain-api', timestamp: new Date().toISOString() });
     if (route === '/market/overview') {
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
       const rows = await supabasePublic('/rest/v1/independentchain_raydium_sol_usdc_pool_index?select=pool_address,slot,observed_at,spot_price_usdc_per_sol,reserve_sol,reserve_usdc,swap_enabled,pool_open_at&order=spot_price_usdc_per_sol.desc');
       if (rows === null) {
         return send(res, 200, {

@@ -42,3 +42,15 @@ test('invalid opening timestamps remain unknown', () => {
   ], NOW, 1800);
   assert.equal(result.enrichedRows[0].tradingAvailable, null);
 });
+
+test('invalid and materially future-dated observations are stale', () => {
+  const result = enrichPoolObservations([
+    { pool_address: 'invalid', observed_at: 'not-a-date', spot_price_usdc_per_sol: 100 },
+    { pool_address: 'future', observed_at: '2026-12-09T12:02:00.000Z', spot_price_usdc_per_sol: 200 },
+    { pool_address: 'valid', observed_at: '2026-12-09T11:59:00.000Z', spot_price_usdc_per_sol: 60 },
+  ], NOW, 1800);
+  assert.equal(result.staleRows.length, 2);
+  assert.equal(result.medianPrice, 60);
+  assert.equal(result.latestObservedAt, '2026-12-09T12:02:00.000Z');
+  assert.equal(result.enrichedRows[1].isFutureDated, true);
+});

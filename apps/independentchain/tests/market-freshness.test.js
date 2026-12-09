@@ -34,6 +34,7 @@ test('swap permission is not the same as pool-state eligibility', () => {
     { pool_address: 'unknown', observed_at: '2026-12-09T11:59:00.000Z', swap_enabled: null, pool_open_at: null },
   ], NOW, 1800);
   assert.deepEqual(result.enrichedRows.map((pool) => pool.poolStateEligibleForSwap), [false, true, false, null]);
+  assert.deepEqual(result.enrichedRows.map((pool) => pool.poolStateEligibility), ['not_yet_open', 'eligible', 'disabled', 'unknown']);
 });
 
 test('invalid opening timestamps remain unknown', () => {
